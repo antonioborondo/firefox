@@ -45,6 +45,24 @@ interface nsIWindowsAlertNotification : nsIAlertNotification
 interface nsIWindowsAlertsService : nsIAlertsService
 {
   /**
+   * Mirror of QUERY_USER_NOTIFICATION_STATE enum (shellapi.h).
+   */
+  cenum QueryUserNotificationState : 8 {
+    eQUNS_NOT_PRESENT = 1,
+    eQUNS_BUSY = 2,
+    eQUNS_RUNNING_D3D_FULL_SCREEN = 3,
+    eQUNS_PRESENTATION_MODE = 4,
+    eQUNS_ACCEPTS_NOTIFICATIONS = 5,
+    eQUNS_QUIET_TIME = 6,
+    eQUNS_APP = 7,
+  };
+
+  /**
+   * Current user notification state.
+   */
+  readonly attribute nsIWindowsAlertsService_QueryUserNotificationState userNotificationState;
+
+  /**
    * If callbacks for the given Windows-specific tag string will be handled by
    * this Firefox process, set the associated event.
    *

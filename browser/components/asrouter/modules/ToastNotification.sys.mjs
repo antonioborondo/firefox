@@ -21,7 +21,10 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 XPCOMUtils.defineLazyServiceGetters(lazy, {
-  AlertsService: ["@mozilla.org/alerts-service;1", Ci.nsIAlertsService],
+  AlertsService:
+    AppConstants.platform === "win"
+      ? ["@mozilla.org/system-alerts-service;1", Ci.nsIWindowsAlertsService]
+      : ["@mozilla.org/alerts-service;1", Ci.nsIAlertsService],
 });
 
 export const ToastNotification = {
@@ -68,6 +71,19 @@ export const ToastNotification = {
     if (experimentMetadata) {
       // Like `my-experiment:my-branch`.
       tag = `${experimentMetadata.slug}:${experimentMetadata.branch}`;
+    }
+
+    if (AppConstants.platform === "win") {
+      const state = this.AlertsService.userNotificationState;
+      if (
+        state !== undefined &&
+        state !== Ci.nsIWindowsAlertsService.eQUNS_ACCEPTS_NOTIFICATIONS
+      ) {
+        lazy.logConsole.warn(
+          `Suppressing toast notification, user notification state is ${state}`
+        );
+        return false;
+      }
     }
 
     // There are two events named `IMPRESSION` the first one refers to telemetry

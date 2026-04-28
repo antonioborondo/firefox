@@ -5,6 +5,7 @@
 #include "ToastNotification.h"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <appmodel.h>
 #include <ktmw32.h>
 #include <windows.foundation.h>
@@ -36,6 +37,8 @@
 #include "prenv.h"
 #include "ToastNotificationHandler.h"
 #include "ToastNotificationHeaderOnlyUtils.h"
+#include "WindowsFocusAssist.h"
+#include "xpcpublic.h"
 
 namespace mozilla {
 namespace widget {
@@ -365,6 +368,42 @@ ToastNotification::SetManualDoNotDisturb(bool aDoNotDisturb) {
 NS_IMETHODIMP
 ToastNotification::GetManualDoNotDisturb(bool* aRet) {
   return NS_ERROR_NOT_IMPLEMENTED;
+}
+
+using QUNS = nsIWindowsAlertsService::QueryUserNotificationState;
+
+static QUNS QuerySHUserNotificationState() {
+  // SHQueryUserNotificationState returns garbage in automation; skip the check
+  // and treat as accepting notifications, matching nsAlertsService behavior.
+  if (xpc::IsInAutomation()) {
+    return QUNS::eQUNS_ACCEPTS_NOTIFICATIONS;
+  }
+  QUERY_USER_NOTIFICATION_STATE state{QUNS_ACCEPTS_NOTIFICATIONS};
+  if (FAILED(SHQueryUserNotificationState(&state)) || state < QUNS_NOT_PRESENT ||
+      state > QUNS_APP) {
+    return QUNS::eQUNS_ACCEPTS_NOTIFICATIONS;
+  }
+  return static_cast<QUNS>(state);
+}
+
+NS_IMETHODIMP
+ToastNotification::GetUserNotificationState(QUNS* aState) {
+  QUNS state{QuerySHUserNotificationState()};
+  printf_stderr("[FIDE-3110] state=%d\n", static_cast<int>(state));
+  if (state != QUNS::eQUNS_ACCEPTS_NOTIFICATIONS) {
+    *aState = state;
+    return NS_OK;
+  }
+
+  // SHQueryUserNotificationState does not detect the Win11 quick-toggle DND
+  // / Focus Assist; that requires reading an undocumented WNF state.
+  if (IsFocusAssistActive()) {
+    *aState = nsIWindowsAlertsService::eQUNS_QUIET_TIME;
+    return NS_OK;
+  }
+
+  *aState = nsIWindowsAlertsService::eQUNS_ACCEPTS_NOTIFICATIONS;
+  return NS_OK;
 }
 
 NS_IMETHODIMP

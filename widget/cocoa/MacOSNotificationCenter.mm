@@ -461,4 +461,5 @@ MacOSNotificationCenter::SetSuppressForScreenSharing(bool aSuppress) {
   NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE)
 }
 
+
 }  // namespace mozilla

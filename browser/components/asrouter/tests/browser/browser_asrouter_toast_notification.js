@@ -109,6 +109,100 @@ add_task(async function test_actionLocalization() {
   );
 });
 
+// Test that a notification is shown and an IMPRESSION is dispatched when the
+// system notification state indicates the OS accepts notifications.
+add_task(async function test_toast_shown_when_accepts_notifications() {
+  const QUNS_ACCEPTS_NOTIFICATIONS = 5;
+  AlertsServiceStub.value({
+    showAlert(alert, listener) {
+      listener(null, "alertshow", "");
+    },
+    userNotificationState: QUNS_ACCEPTS_NOTIFICATIONS,
+  });
+
+  const dispatchStub = sinon.stub();
+  const message = await getMessage("TEST_TOAST_NOTIFICATION1");
+  const result = await ToastNotification.showToastNotification(
+    message,
+    dispatchStub
+  );
+
+  Assert.equal(
+    result,
+    true,
+    "Toast should be shown when OS accepts notifications"
+  );
+  Assert.ok(
+    dispatchStub.calledWith(sinon.match({ type: "IMPRESSION" })),
+    "IMPRESSION must be dispatched when OS accepts notifications"
+  );
+
+  AlertsServiceStub.value({ showAlert: showAlertStub });
+});
+
+// Manual verification test: enable Windows DND (Focus Assist) and run this
+// test to confirm the toast is suppressed on the real system.  The assertion
+// will fail intentionally when DND is off — this test is not intended for CI.
+add_task(async function test_toast_suppressed_during_dnd() {
+  AlertsServiceStub.value(
+    Cc["@mozilla.org/system-alerts-service;1"].getService(
+      Ci.nsIWindowsAlertsService
+    )
+  );
+
+  const dispatchStub = sinon.stub();
+  const message = await getMessage("TEST_TOAST_NOTIFICATION1");
+  const result = await ToastNotification.showToastNotification(
+    message,
+    dispatchStub
+  );
+
+  Assert.equal(result, false, "Toast should not be shown during DND");
+  Assert.ok(
+    !dispatchStub.calledWith(sinon.match({ type: "IMPRESSION" })),
+    "No IMPRESSION must be dispatched during DND"
+  );
+
+  AlertsServiceStub.value({ showAlert: showAlertStub });
+});
+
+// Test that a notification is not shown and no IMPRESSION is dispatched when
+// the system notification state indicates a fullscreen app is active.
+// QUNS_RUNNING_D3D_FULL_SCREEN (3) covers exclusive D3D fullscreen (games).
+// QUNS_BUSY (2) covers borderless/windowed fullscreen apps.
+add_task(async function test_toast_suppressed_during_fullscreen() {
+  for (const [state, label] of [
+    [3, "QUNS_RUNNING_D3D_FULL_SCREEN"],
+    [2, "QUNS_BUSY"],
+  ]) {
+    AlertsServiceStub.value({
+      showAlert(alert, listener) {
+        listener(null, "alertshow", "");
+      },
+      userNotificationState: state,
+    });
+
+    const dispatchStub = sinon.stub();
+    const message = await getMessage("TEST_TOAST_NOTIFICATION1");
+    const result = await ToastNotification.showToastNotification(
+      message,
+      dispatchStub
+    );
+
+    Assert.equal(
+      result,
+      false,
+      `Toast should not be shown during fullscreen (${label})`
+    );
+    Assert.ok(
+      !dispatchStub.calledWith(sinon.match({ type: "IMPRESSION" })),
+      `No IMPRESSION must be dispatched during fullscreen (${label})`
+    );
+  }
+
+  AlertsServiceStub.value({ showAlert: showAlertStub });
+});
+
 // Test that toast notifications report sensible telemetry.
 add_task(async function test_telemetry() {
   let dispatchStub = sinon.stub();
