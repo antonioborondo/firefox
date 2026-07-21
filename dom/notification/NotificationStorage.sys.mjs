@@ -74,6 +74,14 @@ export class NotificationStorage {
     await this.db.queueTask("deleteAllExcept", { ids });
   }
 
+  // Chrome-only reader for the notifications center: returns every stored
+  // notification (persistent and non-persistent) across all origins. Not part
+  // of nsINotificationStorage / getNotifications(), so content never sees it.
+  async getAllForCenter() {
+    lazy.console.debug("GETALLFORCENTER");
+    return this.db.queueTask("getAllOrigins", {});
+  }
+
   QueryInterface = ChromeUtils.generateQI(["nsINotificationStorage"]);
 }
 

@@ -54,10 +54,12 @@ class NotificationObserver final : public nsIObserver {
       // it clean up itself
       actor->HandleAlertTopic(topic);
       if (mScope.IsEmpty()) {
+        PersistIfNonPersistent(topic);
         // The actor covered everything we need.
         return NS_OK;
       }
     } else if (mScope.IsEmpty()) {
+      PersistIfNonPersistent(topic);
       if (topic == AlertTopic::Click) {
         // No actor there, we need to open up a window ourselves
         return OpenWindowFor(mPrincipal);
@@ -137,6 +139,28 @@ class NotificationObserver final : public nsIObserver {
     }
     MOZ_ASSERT_UNREACHABLE("Unknown alert topic");
     return AlertTopic::Finished;
+  }
+
+  // For non-persistent (empty scope) notifications, mirror the persistent
+  // lifecycle into the store so the notifications center can list the
+  // still-active ones after a restart: persist on show, unpersist on
+  // click/close.
+  void PersistIfNonPersistent(AlertTopic aTopic) {
+    MOZ_ASSERT(mScope.IsEmpty());
+    switch (aTopic) {
+      case AlertTopic::Show:
+        (void)NS_WARN_IF(
+            NS_FAILED(PersistNotification(mPrincipal, mNotification, mScope)));
+        break;
+      case AlertTopic::Click:
+      case AlertTopic::Finished:
+      case AlertTopic::Closed:
+        (void)NS_WARN_IF(
+            NS_FAILED(UnpersistNotification(mPrincipal, mNotification.id())));
+        break;
+      default:
+        break;
+    }
   }
 
   // May want to replace with SWR ID, see bug 1881812
