@@ -74,12 +74,37 @@ export class NotificationStorage {
     await this.db.queueTask("deleteAllExcept", { ids });
   }
 
+  // Reconcile the store against the OS notification center: prune entries the OS
+  // no longer shows (e.g. dismissed while Firefox was closed). getHistory is
+  // Windows-only; elsewhere it throws, so skip pruning rather than wipe the
+  // whole store. Call this when the notifications center (side panel) opens.
+  async reconcile() {
+    lazy.console.debug("RECONCILE");
+    try {
+      let alerts = Cc["@mozilla.org/alerts-service;1"].getService(
+        Ci.nsIAlertsService
+      );
+      let history = alerts.getHistory();
+      await this.db.queueTask("deleteAllExcept", { ids: history });
+    } catch (e) {
+      lazy.console.debug(`reconcile: skipping: ${e}`);
+    }
+  }
+
   // Chrome-only reader for the notifications center: returns every stored
   // notification (persistent and non-persistent) across all origins. Not part
   // of nsINotificationStorage / getNotifications(), so content never sees it.
   async getAllForCenter() {
     lazy.console.debug("GETALLFORCENTER");
     return this.db.queueTask("getAllOrigins", {});
+  }
+
+  // Startup entry point, registered as a browser-idle-startup category. Prunes
+  // notifications the OS no longer shows so the on-disk store reflects the live
+  // set on a freshly reopened Firefox, without waiting for the first shown
+  // notification or the notifications center to open. Targets the on-disk store.
+  static reconcileAtStartup() {
+    return new NotificationStorage().reconcile();
   }
 
   QueryInterface = ChromeUtils.generateQI(["nsINotificationStorage"]);
