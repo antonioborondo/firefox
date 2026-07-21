@@ -21,8 +21,8 @@
  */
 
 /**
- * pdfjsVersion = 6.1.283
- * pdfjsBuild = 8bc2fe68e
+ * pdfjsVersion = 6.1.363
+ * pdfjsBuild = cd03276d6
  */
 
 ;// ./src/scripting_api/constants.js

@@ -6,6 +6,7 @@
  * @import MozButton from "chrome://global/content/elements/moz-button.mjs";
  * @import { SearchEngine } from "moz-src:///toolkit/components/search/SearchEngine.sys.mjs"
  * @import { OpenSearchData } from "moz-src:///browser/components/search/OpenSearchManager.sys.mjs"
+ * @import { LocalSearchMode } from "chrome://browser/content/urlbar/UrlbarShared.mjs"
  * @import { PanelItem, PanelList } from "chrome://global/content/elements/panel-list.mjs"
  */
 
@@ -21,7 +22,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/search/ConfigSearchEngine.sys.mjs",
   OpenSearchManager:
     "moz-src:///browser/components/search/OpenSearchManager.sys.mjs",
-  PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
   SearchUIUtils: "moz-src:///browser/components/search/SearchUIUtils.sys.mjs",
   UrlbarPrefs: "moz-src:///browser/components/urlbar/UrlbarPrefs.sys.mjs",
@@ -53,8 +53,8 @@ const DEFAULT_ENGINE_ICON =
  * Implements the SearchModeSwitcher in the urlbar.
  */
 export class SearchModeSwitcher {
-  static ICON_GLASS = lazy.UrlbarUtils.ICON.SEARCH_GLASS;
-  static ICON_GLOBE = lazy.UrlbarUtils.ICON.GLOBE;
+  static ICON_GLASS = UrlbarShared.ICON.SEARCH_GLASS;
+  static ICON_GLOBE = UrlbarShared.ICON.GLOBE;
   /**
    * The maximum number of openSearch engines available to install
    * to display.
@@ -69,6 +69,9 @@ export class SearchModeSwitcher {
   #button;
   /** @type {HTMLButtonElement} */
   #closebutton;
+
+  // The value of the urlbar the last time a search mode was changed.
+  #lastInputValue;
 
   // Keep a cache of the engine list as the keyboard functionality
   // needs sync access to them.
@@ -172,7 +175,7 @@ export class SearchModeSwitcher {
     }
 
     if (this.#isEnabled()) {
-      this.updateSearchIcon();
+      this.updateSearchIcon({ searchModeChanged: true });
 
       let engine = lazy.UrlbarSearchUtils.getEngineByName(
         this.#input.searchMode?.engineName
@@ -462,7 +465,7 @@ export class SearchModeSwitcher {
       // search modes. Hence when the settings redesign is enabled we show
       // all local search modes regardless of the prefs.
       this.#engines = searchEngines.concat(
-        lazy.UrlbarUtils.LOCAL_SEARCH_MODES.filter(
+        UrlbarShared.LOCAL_SEARCH_MODES.filter(
           engine =>
             lazy.settingsRedesignEnabled || lazy.UrlbarPrefs.get(engine.pref)
         )
@@ -470,49 +473,20 @@ export class SearchModeSwitcher {
     }
   }
 
-  async updateSearchIcon() {
-    let searchMode = this.#input.searchMode;
+  /**
+   * Update the icon shown in the urlbar.
+   *
+   * @param {object} [options]
+   * @param [options.searchModeChanged]
+   *        Optional flag to note whether the icon is being updated due
+   *        the search mode being changed.
+   */
 
-    try {
-      await lazy.UrlbarSearchUtils.init();
-    } catch {
-      console.error("Search service failed to init");
-    }
-
-    let { label, icon } = await this.#getDisplayedEngineDetails(
-      this.#input.searchMode
-    );
-
-    if (searchMode?.source != this.#input.searchMode?.source) {
+  async updateSearchIcon(options = {}) {
+    let { label, icon } = await this.#getSearchIcon(options);
+    if (!icon) {
       return;
     }
-
-    const inSearchMode = this.#input.searchMode;
-
-    if (
-      this.#input.sapName != "searchbar" &&
-      !lazy.UrlbarPrefs.get("keyword.enabled") &&
-      !inSearchMode
-    ) {
-      icon = SearchModeSwitcher.ICON_GLOBE;
-    }
-
-    // If the pref is enabled, then update urlbar icons as user types.
-    if (lazy.UrlbarPrefs.get("unifiedSearchButton.always")) {
-      if (this.#input.focused && this.#input.value.length) {
-        let result = this.#input.view?.getResultAtIndex(0);
-        if (
-          result &&
-          (result.type == UrlbarShared.RESULT_TYPE.URL ||
-            result.type == UrlbarShared.RESULT_TYPE.TAB_SWITCH)
-        ) {
-          // If the user has typed a url then indicate that ENTER will visit
-          // that address.
-          icon = SearchModeSwitcher.ICON_GLOBE;
-        }
-      }
-    }
-
     this.#button.setAttribute("iconsrc", icon);
 
     if (label) {
@@ -529,7 +503,7 @@ export class SearchModeSwitcher {
     }
 
     let labelEl = this.#input.querySelector(".searchmode-switcher-title");
-    if (!inSearchMode) {
+    if (!this.#input.searchMode) {
       labelEl.replaceChildren();
     } else {
       labelEl.textContent = label;
@@ -546,10 +520,57 @@ export class SearchModeSwitcher {
     }
   }
 
+  async #getSearchIcon({ searchModeChanged = false }) {
+    let searchMode = this.#input.searchMode;
+
+    try {
+      await lazy.UrlbarSearchUtils.init();
+    } catch {
+      console.error("Search service failed to init");
+    }
+
+    if (
+      this.#input.sapName != "searchbar" &&
+      !lazy.UrlbarPrefs.get("keyword.enabled") &&
+      !searchMode
+    ) {
+      return { icon: SearchModeSwitcher.ICON_GLOBE };
+    }
+
+    // If we are updating because searchMode changed, record the value of the urlbar.
+    if (searchModeChanged) {
+      this.#lastInputValue = this.#input.value;
+    } else if (
+      this.#lastInputValue &&
+      this.#lastInputValue != this.#input.value
+    ) {
+      // If the urlbar value is stored, only update the icon when we see a new value.
+      this.#lastInputValue = null;
+    }
+
+    if (
+      lazy.UrlbarPrefs.get("unifiedSearchButton.always") &&
+      !this.#lastInputValue &&
+      this.#input.focused &&
+      this.#input.value.length
+    ) {
+      let result = this.#input.view?.getResultAtIndex(0);
+      if (
+        result &&
+        (result.type == UrlbarShared.RESULT_TYPE.URL ||
+          result.type == UrlbarShared.RESULT_TYPE.TAB_SWITCH)
+      ) {
+        // If the user has typed a url then indicate that ENTER will visit
+        // that address.
+        return { icon: SearchModeSwitcher.ICON_GLOBE };
+      }
+    }
+
+    return this.#getDisplayedEngineDetails(searchMode);
+  }
+
   async #getSearchModeLabel(source) {
-    let mode = lazy.UrlbarUtils.LOCAL_SEARCH_MODES.find(
-      m => m.source == source
-    );
+    let mode = UrlbarShared.LOCAL_SEARCH_MODES.find(m => m.source == source);
     let [str] = await lazy.SearchModeSwitcherL10n.formatMessages([
       { id: mode.uiLabel },
     ]);
@@ -564,9 +585,7 @@ export class SearchModeSwitcher {
     if (!searchMode || searchMode.engineName) {
       let engine = searchMode
         ? lazy.UrlbarSearchUtils.getEngineByName(searchMode.engineName)
-        : lazy.UrlbarSearchUtils.getDefaultEngine(
-            lazy.PrivateBrowsingUtils.isWindowPrivate(this.#input.window)
-          );
+        : lazy.UrlbarSearchUtils.getDefaultEngine(this.#input.isPrivate);
       if (!engine) {
         return { label: null, icon: SearchModeSwitcher.ICON_GLASS };
       }
@@ -574,7 +593,7 @@ export class SearchModeSwitcher {
       return { label: engine.name, icon };
     }
 
-    let mode = lazy.UrlbarUtils.LOCAL_SEARCH_MODES.find(
+    let mode = UrlbarShared.LOCAL_SEARCH_MODES.find(
       m => m.source == searchMode.source
     );
     return {
@@ -680,11 +699,12 @@ export class SearchModeSwitcher {
     let menuitem = this.#createButton(undefined);
     menuitem.classList.add("searchmode-switcher-panel-search-settings-button");
     menuitem.dataset.action = "openpreferences";
+    menuitem.setAttribute("data-l10n-attrs", "accesskey");
     this.#input.document.l10n.setAttributes(
       menuitem,
       Services.prefs.getBoolPref("browser.nova.enabled", false)
-        ? "urlbar-searchmode-popup-settings-panelitem"
-        : "urlbar-searchmode-popup-search-settings-panelitem"
+        ? "urlbar-searchmode-popup-settings"
+        : "urlbar-searchmode-popup-search-settings"
     );
     this.#addCommandListeners(menuitem);
     this.#panelList.appendChild(menuitem);
@@ -696,6 +716,7 @@ export class SearchModeSwitcher {
     menuitem.classList.add("searchmode-switcher-installed");
     menuitem.setAttribute("label", engine.name);
     menuitem.setAttribute("title", engine.name);
+    menuitem.setAttribute("accesskey", engine.name[0]);
     menuitem.setAttribute("closemenu", "none");
 
     if (engine.isNew() && engine instanceof lazy.AppProvidedConfigEngine) {
@@ -710,6 +731,10 @@ export class SearchModeSwitcher {
     return menuitem;
   }
 
+  /**
+   * @param {LocalSearchMode} mode
+   * @returns {Promise<PanelItem>}
+   */
   async #buildLocalSearchButton(mode) {
     let sourceName = lazy.UrlbarUtils.getResultSourceName(mode.source);
     let { icon } = await this.#getDisplayedEngineDetails(mode);
@@ -720,11 +745,9 @@ export class SearchModeSwitcher {
     );
     menuitem.dataset.action = "localsearchmode";
     menuitem.dataset.restrict = mode.restrict;
+    menuitem.setAttribute("data-l10n-attrs", "accesskey");
     this.#addCommandListeners(menuitem);
-    this.#input.document.l10n.setAttributes(
-      menuitem,
-      `urlbar-searchmode-${sourceName}2`
-    );
+    this.#input.document.l10n.setAttributes(menuitem, mode.uiLabel);
     return menuitem;
   }
 

@@ -1997,85 +1997,6 @@ const MESSAGES = () => [
     trigger: { id: "defaultBrowserCheck" },
   },
   {
-    id: "PB_FOCUS_PROMO",
-    groups: ["panel-test-provider"],
-    template: "spotlight",
-    content: {
-      template: "multistage",
-      backdrop: "transparent",
-      screens: [
-        {
-          id: "PBM_FIREFOX_FOCUS",
-          order: 0,
-          content: {
-            logo: {
-              imageURL: "chrome://browser/content/assets/focus-logo.svg",
-              height: "48px",
-            },
-            title: {
-              string_id: "spotlight-focus-promo-title",
-            },
-            subtitle: {
-              string_id: "spotlight-focus-promo-subtitle",
-            },
-            dismiss_button: {
-              action: {
-                dismiss: true,
-              },
-            },
-            ios: {
-              action: {
-                data: {
-                  args: "https://app.adjust.com/167k4ih?campaign=firefox-desktop&adgroup=pb&creative=focus-omc172&redirect=https%3A%2F%2Fapps.apple.com%2Fus%2Fapp%2Ffirefox-focus-privacy-browser%2Fid1055677337",
-                  where: "tabshifted",
-                },
-                type: "OPEN_URL",
-                navigate: true,
-              },
-            },
-            android: {
-              action: {
-                data: {
-                  args: "https://app.adjust.com/167k4ih?campaign=firefox-desktop&adgroup=pb&creative=focus-omc172&redirect=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dorg.mozilla.focus",
-                  where: "tabshifted",
-                },
-                type: "OPEN_URL",
-                navigate: true,
-              },
-            },
-            email_link: {
-              action: {
-                data: {
-                  args: "https://mozilla.org",
-                  where: "tabshifted",
-                },
-                type: "OPEN_URL",
-                navigate: true,
-              },
-            },
-            tiles: {
-              type: "mobile_downloads",
-              data: {
-                QR_code: {
-                  image_url:
-                    "chrome://browser/content/assets/focus-qr-code.svg",
-                  alt_text: {
-                    string_id: "spotlight-focus-promo-qr-code",
-                  },
-                },
-                email: {
-                  link_text: "Email yourself a link",
-                },
-                marketplace_buttons: ["ios", "android"],
-              },
-            },
-          },
-        },
-      ],
-    },
-    trigger: { id: "defaultBrowserCheck" },
-  },
-  {
     id: "PB_NEWTAB_VPN_PROMO",
     template: "pb_newtab",
     content: {
@@ -3758,6 +3679,81 @@ const MESSAGES = () => [
       id: "newtabMessageCheck",
     },
   },
+  // TEST_NOVA_MULTISTAGE_SPLIT exercises the OMC-owned embedded multi-stage
+  // (spotlight) New Tab surface for the Nova design-token audit. Force it on via
+  // about:asrouter while Nova is enabled to check token, spacing, and layout
+  // rendering. This surface is bundled / multi-stage, so notify HNT of changes.
+  {
+    id: "TEST_NOVA_MULTISTAGE_SPLIT",
+    template: "newtab_message",
+    groups: [],
+    content: {
+      messageType: "ASRouterMultistageMessage",
+      id: "TEST_NOVA_MULTISTAGE_SPLIT",
+      transitions: false,
+      backdrop: "transparent",
+      screens: [
+        {
+          id: "NOVA_SPLIT_SCREEN_1",
+          content: {
+            position: "split",
+            screen_style: { height: "500px" },
+            hero_text: {
+              title: {
+                raw: "Nova multistage, split layout",
+                fontSize: "24px",
+              },
+              subtitle: {
+                raw: "First of two screens. Verifies the steps indicator and split hero area under Nova.",
+              },
+            },
+            title: {
+              raw: "Screen one",
+            },
+            subtitle: {
+              raw: "Check spacing and contrast of the content column.",
+            },
+            primary_button: {
+              label: { raw: "Next" },
+              action: { navigate: true },
+            },
+          },
+        },
+        {
+          id: "NOVA_SPLIT_SCREEN_2",
+          content: {
+            position: "split",
+            screen_style: { height: "500px" },
+            hero_text: {
+              title: {
+                raw: "Almost done",
+                fontSize: "24px",
+              },
+            },
+            title: {
+              raw: "Screen two",
+            },
+            subtitle: {
+              raw: "Final screen, confirm the primary and secondary button styling under Nova.",
+            },
+            primary_button: {
+              label: { raw: "Finish" },
+              action: { dismiss: true },
+            },
+            secondary_button: {
+              label: { raw: "Not now" },
+              // navigate on the last screen falls through to AWFinish (dismiss);
+              // this matches the pattern shipping split-screen messages use.
+              action: { navigate: true },
+            },
+          },
+        },
+      ],
+    },
+    trigger: {
+      id: "newtabMessageCheck",
+    },
+  },
   {
     id: "UNIVERSAL_INFOBAR_WITH_EMBEDDED_LINKS",
     content: {
@@ -4137,6 +4133,7 @@ const MESSAGES = () => [
             hero_text: {
               title: {
                 raw: "Follow the World Cup in Firefox",
+                fontSize: "24px",
               },
               subtitle: {
                 raw: "One click launches your most used sites in a streamlined window with all of Firefox’s protections.",
@@ -4150,8 +4147,10 @@ const MESSAGES = () => [
               type: "pinnable_sites",
               title: {
                 raw: "Select to add to your taskbar",
+                fontSize: "18px",
               },
               pinButtonLabel: { raw: "Add" },
+              alwaysShowPinButton: true,
               data: [
                 {
                   id: "fifa-plus",
@@ -4197,6 +4196,7 @@ const MESSAGES = () => [
             },
             primary_button: {
               label: { raw: "Done" },
+              disabled: "hasPinnedSite",
               action: { dismiss: true },
             },
             dismiss_button: {

@@ -4,7 +4,11 @@
 
 const lazy = {};
 
-import { html, when } from "chrome://global/content/vendor/lit.all.mjs";
+import {
+  classMap,
+  html,
+  when,
+} from "chrome://global/content/vendor/lit.all.mjs";
 import { searchTabList } from "chrome://browser/content/firefoxview/search-helpers.mjs";
 
 import { SidebarPage } from "./sidebar-page.mjs";
@@ -49,6 +53,7 @@ export class SidebarOpenTabs extends SidebarPage {
       this.openTabsTarget = lazy.NonPrivateTabs;
     }
     this.openTabsTarget.addEventListener("TabChange", this);
+    this.openTabsTarget.addEventListener("TabRecencyChange", this);
     lazy.SidebarCollapsedWindows.addEventListener(
       "CollapsedWindowsChanged",
       this
@@ -63,6 +68,7 @@ export class SidebarOpenTabs extends SidebarPage {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.openTabsTarget.removeEventListener("TabChange", this);
+    this.openTabsTarget.removeEventListener("TabRecencyChange", this);
     lazy.SidebarCollapsedWindows.removeEventListener(
       "CollapsedWindowsChanged",
       this
@@ -82,6 +88,7 @@ export class SidebarOpenTabs extends SidebarPage {
       case "TabChange":
         this.#updateWindowList();
         break;
+      case "TabRecencyChange":
       case "CollapsedWindowsChanged":
         this.requestUpdate();
         break;
@@ -153,7 +160,7 @@ export class SidebarOpenTabs extends SidebarPage {
     }
   }
 
-  #pinnedTabsTemplate(pinnedTabItems) {
+  #pinnedTabsTemplate(pinnedTabItems, isCurrent) {
     return html`
       <div
         class="pinned-tabs"
@@ -164,6 +171,10 @@ export class SidebarOpenTabs extends SidebarPage {
           item => html`
             <moz-button
               type="icon ghost"
+              class=${classMap({
+                selected: item.tabElement?.selected,
+                inactive: !isCurrent,
+              })}
               .iconSrc=${this.#getPinnedIconSrc(item)}
               title=${item.title}
               @click=${() => this.#activateTab(item.tabElement)}
@@ -202,13 +213,16 @@ export class SidebarOpenTabs extends SidebarPage {
         @toggle=${this.#onCardToggle}
       >
         ${when(pinnedTabItems.length, () =>
-          this.#pinnedTabsTemplate(pinnedTabItems)
+          this.#pinnedTabsTemplate(pinnedTabItems, isCurrent)
         )}
         <sidebar-tab-list
           maxTabsLength="-1"
           secondaryActionClass="dismiss-button"
           .multiSelect=${false}
           .searchQuery=${this.searchQuery}
+          .mediumView=${true}
+          .inactiveWindow=${!isCurrent}
+          .dateTimeFormat=${"time"}
           .tabItems=${unpinnedTabItems}
           @fxview-tab-list-primary-action=${this.onPrimaryAction}
           @fxview-tab-list-secondary-action=${this.onSecondaryAction}

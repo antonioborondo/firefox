@@ -9,19 +9,17 @@
       <vbox id="appMenu-addon-banners"/>
       <toolbarbutton id="appMenu-update-banner" class="panel-banner-item subviewbutton"
                      wrap="true"
-                     hidden="true"/>
-      <html:moz-promo id="appMenu-nova-update-promo"
-                      type="vibrant"
-                      imagedisplay="padded"
-                      imagesrc="chrome://browser/skin/update-badge.svg"
-                      data-l10n-id="appmenu-nova-update-promo"
-                      data-l10n-attrs="message"
-                      hidden="true">
-        <html:a id="appMenu-nova-update-link"
-                slot="support-link"
-                href="#"
-                data-l10n-id="appmenu-nova-update-link"></html:a>
-      </html:moz-promo>
+                     hidden="true">
+        <box class="appMenu-update-banner-pulse-ring"/>
+        <box class="appMenu-update-banner-text" orient="vertical">
+          <label id="appMenu-update-banner-title"
+                 class="appMenu-update-banner-title text-box-trim-start"
+                 data-l10n-id="appmenu-nova-update-title"/>
+          <label id="appMenu-update-banner-description"
+                 class="appMenu-update-banner-description"
+                 data-l10n-id="appmenu-nova-update-description"/>
+        </box>
+      </toolbarbutton>
 
       <toolbaritem id="appMenu-menu-message"
                    closemenu="none">
@@ -41,12 +39,13 @@
         </toolbarbutton>
         <html:moz-button id="appMenu-nova-fxa-label"/>
       </toolbaritem>
-      <toolbarbutton id="appMenu-empty-profiles-button"
-                     class="subviewbutton subviewbutton-nav"
+      <toolbarbutton id="appMenu-create-profile-button"
+                     class="subviewbutton subviewbutton-iconic subviewbutton-nav"
                      closemenu="none"
+                     data-l10n-id="appmenu-create-profile2"
                      hidden="true"/>
       <toolbarbutton id="appMenu-profiles-button"
-                     class="subviewbutton subviewbutton-nav"
+                     class="subviewbutton subviewbutton-iconic subviewbutton-nav profile-item"
                      closemenu="none"
                      hidden="true"/>
       <toolbarseparator id="appMenu-fxa-separator" class="proton-zap"/>
@@ -79,14 +78,14 @@
                      key="key_privatebrowsing"
                      command="Tools:PrivateBrowsing"/>
       <toolbarseparator/>
-      <toolbarbutton id="appMenu-bookmarks-button"
-                     class="subviewbutton subviewbutton-nav"
-                     data-l10n-id="library-bookmarks-menu"
-                     closemenu="none"
-                     />
       <toolbarbutton id="appMenu-history-button"
                      class="subviewbutton subviewbutton-nav"
                      data-l10n-id="appmenuitem-history"
+                     closemenu="none"
+                     />
+      <toolbarbutton id="appMenu-bookmarks-button"
+                     class="subviewbutton subviewbutton-nav"
+                     data-l10n-id="library-bookmarks-menu"
                      closemenu="none"
                      />
       <toolbarbutton id="appMenu-tab-groups-button"
@@ -132,15 +131,15 @@
                      data-l10n-id="appmenuitem-save-page"
                      key="key_savePage"
                      command="Browser:SavePage"/>
+      <toolbarbutton id="appMenu-translate-button"
+                     class="subviewbutton"
+                     data-l10n-id="appmenuitem-translate"
+                     command="cmd_translate"/>
       <toolbarbutton id="appMenu-find-button2"
                      class="subviewbutton"
                      data-l10n-id="appmenuitem-find-in-page"
                      key="key_find"
                      command="cmd_find"/>
-      <toolbarbutton id="appMenu-translate-button"
-                     class="subviewbutton"
-                     data-l10n-id="appmenuitem-translate"
-                     command="cmd_translate"/>
       <toolbaritem id="appMenu-zoom-controls" class="subviewbutton toolbaritem-combined-buttons" closemenu="none">
         <label class="toolbarbutton-text" data-l10n-id="appmenuitem-zoom"/>
         <toolbarbutton id="appMenu-zoomReduce-button2"
@@ -178,17 +177,18 @@
                      data-l10n-id="appmenuitem-more-tools"
                      closemenu="none"
                      />
-      <toolbarbutton id="appMenu-report-broken-site-button"
-                     class="subviewbutton subviewbutton-nav"
-                     data-l10n-id="appmenuitem-report-broken-site"
-                     closemenu="none"
-                     disabled="true"
-                     command="cmd_reportBrokenSite"/>
       <toolbarbutton id="appMenu-help-button2"
                      class="subviewbutton subviewbutton-nav"
-                     data-l10n-id="appmenuitem-help"
+                     data-l10n-id="appmenuitem-help-and-report"
                      closemenu="none"
                      />
+      <toolbarseparator id="appMenu-referrals-separator" hidden="true"/>
+      <toolbarbutton id="appMenu-referrals-button"
+                     class="subviewbutton"
+                     data-l10n-id="appmenuitem-referrals"
+                     command="cmd_openReferrals"
+                     type="open-to-new"
+                     hidden="true"/>
 #ifndef XP_MACOSX
       <toolbarseparator/>
       <toolbarbutton id="appMenu-quit-button2"
@@ -275,7 +275,7 @@
     <vbox id="PanelUI-containersItems"/>
   </panelview>
 
-  <panelview id="PanelUI-helpView" class="PanelUI-subView" data-l10n-id="appmenu-help-header" data-l10n-attrs="title">
+  <panelview id="PanelUI-helpView" class="PanelUI-subView" data-l10n-id="appmenu-help-and-report-header" data-l10n-attrs="title">
     <vbox id="PanelUI-helpItems" class="panel-subview-body"/>
   </panelview>
 
@@ -628,22 +628,36 @@
                  data-l10n-id="fxa-menu-turn-on-sync"/>
         </vbox>
       </toolbarbutton>
-      <toolbarbutton id="PanelUI-fxa-menu-syncnow-button"
-                     align="center"
-                     class="subviewbutton"
-                     closemenu="none">
-        <hbox flex="1">
-          <image id="PanelUI-appMenu-fxa-image-last-synced"
-                 class="syncNowBtn"/>
-          <label class="syncnow-label"
-                 data-l10n-id="appmenuitem-fxa-toolbar-sync-now2"
-                 sync-now-data-l10n-id="appmenuitem-fxa-toolbar-sync-now2"
-                 syncing-data-l10n-id="fxa-toolbar-sync-syncing2"
-                 flex="1"
-                 crop="end"/>
-        </hbox>
-      </toolbarbutton>
       <vbox id="PanelUI-signedin-panel" hidden="true">
+        <toolbarbutton id="PanelUI-fxa-menu-sync-status-button"
+                       class="subviewbutton subviewbutton-nav fxa-menu-sync-status-button"
+                       closemenu="none"
+                       hidden="true">
+          <image class="fxa-menu-sync-status-icon" role="presentation"/>
+          <vbox flex="1">
+            <label id="PanelUI-fxa-menu-sync-status-title"
+                   class="fxa-menu-sync-status-title"
+                   crop="end"/>
+            <label id="PanelUI-fxa-menu-sync-status-description"
+                   class="fxa-menu-sync-status-description"
+                   crop="end"/>
+          </vbox>
+        </toolbarbutton>
+        <hbox id="PanelUI-fxa-menu-sync-status-off-card"
+              class="fxa-menu-sync-status-off-card"
+              align="center"
+              hidden="true">
+          <vbox flex="1">
+            <label id="PanelUI-fxa-menu-sync-status-off-title"
+                   class="fxa-menu-sync-status-title"
+                   crop="end"/>
+            <label id="PanelUI-fxa-menu-sync-status-off-description"
+                   class="fxa-menu-sync-status-description fxa-menu-sync-status-description-error"
+                   crop="end"/>
+          </vbox>
+          <html:moz-button id="PanelUI-fxa-menu-sync-status-off-button"
+                           data-l10n-id="fxa-menu-sync-status-turn-on-button"/>
+        </hbox>
         <vbox id="PanelUI-fxa-menu-setup-sync-container" hidden="true">
           <vbox class="PanelUI-fxa-menu-setup-sync" flex="1">
             <hbox class="sync-status-container" align="center">
@@ -662,27 +676,12 @@
                     class="subviewbutton"
                     data-l10n-id="appmenu-fxa-setup-sync-new"/>
           </vbox>
+          <toolbarbutton id="PanelUI-fxa-menu-get-firefox-mobile"
+                  class="subviewbutton subviewbutton-iconic"
+                  data-l10n-id="fxa-menu-get-firefox-mobile"/>
           <toolbarseparator id="PanelUI-set-up-sync-separator" />
       </vbox>
-      <!-- The `Connect Another Device` button is disabled by default until the user logs into Sync. -->
-      <toolbarbutton id="PanelUI-fxa-menu-connect-device-button"
-                      class="subviewbutton"
-                      data-l10n-id="fxa-menu-connect-another-device"
-                      disabled="true"
-                      />
-      <toolbarbutton id="PanelUI-fxa-menu-sync-prefs-button"
-                      class="subviewbutton"
-                      data-l10n-id="fxa-menu-sync-settings"
-                      hidden="true"
-                      />
-      <toolbarseparator id="PanelUI-fxa-menu-sendtab-separator" hidden="true" />
-      <toolbarbutton id="PanelUI-fxa-menu-sendtab-button"
-                      class="subviewbutton subviewbutton-nav"
-                      data-l10n-id="fxa-menu-send-to-device"
-                      data-l10n-args='{"tabCount":1}'
-                      closemenu="none"
-                      hidden="true"
-                      />
+      <vbox id="PanelUI-fxa-menu-devices-list" hidden="true"/>
       <toolbarseparator id="PanelUI-sign-out-separator" />
       <toolbarbutton id="PanelUI-fxa-menu-account-signout-button"
               class="subviewbutton"
@@ -713,7 +712,7 @@
       </vbox>
       <!-- updateCTAPanel will control if we show this panel -->
       <vbox id="PanelUI-fxa-cta-menu" hidden="true">
-        <toolbarseparator id="PanelUI-products-separator" />
+        <toolbarseparator id="PanelUI-fxa-menu-privacy-tools-separator" hidden="true"/>
         <label crop="end" class="subview-subheader" data-l10n-id="appmenu-other-protection-header3" />
         <toolbarbutton id="PanelUI-fxa-menu-monitor-button" class="fxa-cta-button subviewbutton subviewbutton-iconic">
           <hbox align="center">
@@ -743,29 +742,77 @@
           </hbox>
         </toolbarbutton>
       </vbox>
-      <deck id="PanelUI-fxa-remotetabs-deck">
-        <!-- Sync is ready to Sync and the "tabs" engine is enabled -->
-        <vbox id="PanelUI-fxa-remotetabs-tabspane">
-          <toolbarseparator id="PanelUI-remote-tabs-separator" />
-          <vbox id="PanelUI-fxa-remotetabs-tabslist"
-          notabsforclientlabel="appmenu-remote-tabs-notabs"
-          />
-        </vbox>
-        <!-- Sync is ready to Sync but we are still fetching the tabs to show -->
-        <vbox id="PanelUI-fxa-remotetabs-fetching">
-          <!-- Show intentionally blank panel, see bug 1239845 -->
-        </vbox>
-      </deck>
     </vbox>
   </panelview>
 
-  <!-- This panelview is used to contain the dynamically created buttons for send tab to devices -->
-  <panelview id="PanelUI-sendTabToDevice" class="PanelUI-subView">
+  <!-- This panelview shows recent tabs for a specific synced device -->
+  <panelview id="PanelUI-fxa-device-recent-tabs" class="PanelUI-subView"
+             data-l10n-id="fxa-menu-device-recent-tabs-panel">
     <vbox class="panel-subview-body">
-      <toolbarbutton id="PanelUI-sendTabToDevice-syncingDevices" class="subviewbutton subviewbutton-iconic pageAction-sendToDevice-notReady"
-                     data-l10n-id="fxa-menu-send-tab-to-device-syncnotready"
-                     disabled="true"/>
+      <vbox id="PanelUI-fxa-device-recent-tabs-list"/>
+      <label id="PanelUI-fxa-device-no-open-tabs"
+             class="PanelUI-remotetabs-notabsforclient-label"
+             data-l10n-id="appmenu-remote-tabs-notabs"
+             hidden="true"/>
+      <toolbarseparator id="PanelUI-fxa-device-recent-tabs-footer-separator"/>
+      <toolbarbutton id="PanelUI-fxa-device-view-all-tabs"
+                     class="subviewbutton panel-subview-footer-button"
+                     closemenu="none"/>
+      <toolbarbutton id="PanelUI-fxa-device-send-current-page"
+                     class="subviewbutton panel-subview-footer-button"
+                     data-l10n-id="fxa-menu-device-send-current-page"/>
     </vbox>
+  </panelview>
+
+  <!-- Secure sync sub-panel with sync actions -->
+  <panelview id="PanelUI-fxa-menu-secure-sync-subpanel"
+             class="PanelUI-subView"
+             data-l10n-id="fxa-menu-secure-sync-subpanel">
+    <vbox class="panel-subview-body">
+      <toolbarbutton id="PanelUI-fxa-menu-secure-sync-now"
+                     class="subviewbutton subviewbutton-iconic"
+                     closemenu="none">
+        <hbox class="fxa-menu-secure-sync-now-content" flex="1" align="center">
+          <image class="syncNowBtn" role="presentation"/>
+          <label id="PanelUI-fxa-menu-secure-sync-now-label"
+                 flex="1"
+                 crop="end"/>
+        </hbox>
+      </toolbarbutton>
+      <toolbarbutton id="PanelUI-fxa-menu-secure-sync-settings"
+                     class="subviewbutton"
+                     data-l10n-id="fxa-menu-manage-sync-settings"/>
+      <toolbarseparator/>
+      <toolbarbutton id="PanelUI-fxa-menu-secure-sync-add-device"
+                     class="subviewbutton"
+                     data-l10n-id="fxa-menu-add-device"/>
+      <toolbarbutton id="PanelUI-fxa-menu-secure-sync-manage-devices"
+                     class="subviewbutton"
+                     data-l10n-id="fxa-menu-manage-devices"/>
+      <toolbarbutton id="PanelUI-fxa-menu-secure-sync-device-missing"
+                     class="subviewbutton"
+                     data-l10n-id="fxa-menu-device-missing"/>
+    </vbox>
+  </panelview>
+
+  <!-- Lists every synced device; shown from the "All Devices" button when
+       there are more devices than fit in the secure sync section. -->
+  <panelview id="PanelUI-fxa-menu-all-devices"
+             class="PanelUI-subView"
+             data-l10n-id="fxa-menu-all-devices-panel">
+    <vbox class="panel-subview-body">
+      <vbox id="PanelUI-fxa-menu-all-devices-list"/>
+    </vbox>
+    <toolbarseparator id="PanelUI-fxa-menu-all-devices-footer-separator"/>
+    <toolbarbutton id="PanelUI-fxa-menu-all-devices-add-device"
+                   class="subviewbutton"
+                   data-l10n-id="fxa-menu-add-device"/>
+    <toolbarbutton id="PanelUI-fxa-menu-all-devices-manage-devices"
+                   class="subviewbutton"
+                   data-l10n-id="fxa-menu-manage-devices"/>
+    <toolbarbutton id="PanelUI-fxa-menu-all-devices-device-missing"
+                   class="subviewbutton panel-subview-footer-button"
+                   data-l10n-id="fxa-menu-device-missing"/>
   </panelview>
 
   <panelview id="PanelUI-fxa-menu-all-profiles" class="PanelUI-subView">
@@ -779,6 +826,36 @@
     <toolbarbutton id="PanelUI-fxa-menu-all-profiles-create-button"
                    class="subviewbutton panel-subview-footer-button"
                    data-l10n-id="appmenu-create-profile2"/>
+  </panelview>
+
+  <panelview id="PanelUI-fxa-menu-create-profile"
+             class="PanelUI-subView"
+             data-l10n-id="fxa-menu-create-profile-subpanel">
+    <vbox class="panel-subview-body">
+      <vbox id="PanelUI-fxa-menu-create-profile-content" align="center">
+        <image id="PanelUI-fxa-menu-create-profile-illustration"
+               role="presentation"/>
+        <vbox id="PanelUI-fxa-menu-create-profile-text">
+          <description id="PanelUI-fxa-menu-create-profile-heading"
+                       data-l10n-id="fxa-menu-create-profile-heading"/>
+          <description id="PanelUI-fxa-menu-create-profile-description"
+                       data-l10n-id="fxa-menu-create-profile-description"/>
+        </vbox>
+        <html:moz-button type="primary"
+                         id="PanelUI-fxa-menu-create-profile-confirm-button"
+                         data-l10n-id="fxa-menu-create-profile-confirm"/>
+      </vbox>
+    </vbox>
+    <toolbarseparator id="PanelUI-fxa-menu-create-profile-footer-separator"/>
+    <toolbarbutton id="PanelUI-fxa-menu-create-profile-learn-more-button"
+                   class="subviewbutton"
+                   data-l10n-id="fxa-menu-create-profile-learn-more"/>
+    <toolbarbutton id="PanelUI-fxa-menu-create-profile-copy-button"
+                   class="subviewbutton"
+                   data-l10n-id="appmenu-copy-profile"/>
+    <toolbarbutton id="PanelUI-fxa-menu-create-profile-manage-button"
+                   class="subviewbutton panel-subview-footer-button"
+                   data-l10n-id="appmenu-manage-profiles"/>
   </panelview>
 
   <panelview id="PanelUI-fxa-menu-sendtab-sign-in" class="PanelUI-subView">

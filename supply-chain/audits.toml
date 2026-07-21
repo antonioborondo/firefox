@@ -1152,6 +1152,11 @@ who = "Erich Gubler <erichdongubler@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.9.1 -> 0.10.0"
 
+[[audits.bit-set]]
+who = "Erich Gubler <erichdongubler@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.10.0 -> 0.11.1"
+
 [[audits.bit-vec]]
 who = "Aria Beingessner <a.beingessner@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1172,6 +1177,11 @@ delta = "0.7.0 -> 0.8.0"
 who = "Erich Gubler <erichdongubler@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.8.0 -> 0.9.1"
+
+[[audits.bit-vec]]
+who = "Erich Gubler <erichdongubler@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.9.1 -> 0.10.1"
 
 [[audits.bitflags]]
 who = "Alex Franchuk <afranchuk@mozilla.com>"
@@ -1354,6 +1364,11 @@ who = "Alex Franchuk <afranchuk@mozilla.com>"
 criteria = "safe-to-deploy"
 delta = "0.1.1 -> 0.2.1"
 notes = "Very minor changes."
+
+[[audits.cfg_aliases]]
+who = "Erich Gubler <erichdongubler@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.1 -> 0.2.2"
 
 [[audits.cgl]]
 who = "Sotaro Ikeda <sotaro.ikeda.g@gmail.com>"
@@ -2737,6 +2752,11 @@ notes = "Simple hasher implementation with no unsafe code."
 who = "Erich Gubler <erichdongubler@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.1.5 -> 0.2.0"
+
+[[audits.font-types]]
+who = "Emily McDonough <emcdonough@mozilla.com>"
+criteria = "safe-to-deploy"
+delta = "0.8.3 -> 0.12.1"
 
 [[audits.foreign-types]]
 who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
@@ -4743,9 +4763,9 @@ criteria = "safe-to-deploy"
 delta = "0.3.0 -> 0.4.1"
 
 [[audits.mtu]]
-who = ["Henrik Skupin <mail@hskupin.info>", "Lars Eggert <leggert@mozilla.com>"]
+who = "Max Inden <mail@max-inden.de>"
 criteria = "safe-to-deploy"
-delta = "0.4.1 -> 0.4.1@git:18832752db4700df4bdbb26f655b675931b234ac"
+delta = "0.4.1 -> 0.4.1@git:e2a2a7459b8b51778b50209251a61fc5ca020893"
 importable = false
 
 [[audits.naga]]
@@ -4875,9 +4895,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.naga]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.naga-types]]
@@ -4889,9 +4913,13 @@ criteria = "safe-to-deploy"
 version = "30.0.0"
 
 [[audits.naga-types]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.net2]]
@@ -5865,6 +5893,11 @@ who = "Mike Hommey <mh+mozilla@glandium.org>"
 criteria = "safe-to-deploy"
 delta = "1.10.1 -> 1.10.2"
 
+[[audits.read-fonts]]
+who = "Emily McDonough <emcdonough@mozilla.com>"
+criteria = "safe-to-deploy"
+delta = "0.27.3 -> 0.41.0"
+
 [[audits.redox_syscall]]
 who = "Mike Hommey <mh+mozilla@glandium.org>"
 criteria = "safe-to-deploy"
@@ -6480,6 +6513,11 @@ who = "Emilio Cobos Álvarez <emilio@crisal.io>"
 criteria = "safe-to-deploy"
 delta = "0.3.11 -> 1.0.1"
 notes = "Only change to the crate source is adding documentation."
+
+[[audits.skrifa]]
+who = "Emily McDonough <emcdonough@mozilla.com>"
+criteria = "safe-to-deploy"
+delta = "0.29.0 -> 0.44.0"
 
 [[audits.slab]]
 who = "Mike Hommey <mh+mozilla@glandium.org>"
@@ -7785,9 +7823,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.wgpu-core]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.wgpu-core-deps-apple]]
@@ -7840,9 +7882,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.wgpu-core-deps-apple]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.wgpu-core-deps-windows-linux-android]]
@@ -8028,9 +8074,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.wgpu-hal]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.wgpu-naga-bridge]]
@@ -8053,9 +8103,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.wgpu-naga-bridge]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.wgpu-types]]
@@ -8181,9 +8235,13 @@ criteria = "safe-to-deploy"
 delta = "29.0.0 -> 30.0.0"
 
 [[audits.wgpu-types]]
-who = "Teodor Tanasoaia <ttanasoaia@mozilla.com>"
+who = [
+    "Teodor Tanasoaia <ttanasoaia@mozilla.com>",
+    "Erich Gubler <erichdongubler@gmail.com>",
+    "Andy Leiserson <aleiserson@mozilla.com>",
+]
 criteria = "safe-to-deploy"
-delta = "30.0.0 -> 30.0.0@git:93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+delta = "30.0.0 -> 30.0.0@git:f680a2c242ce109d632b1154d72e0e7836e31c67"
 importable = false
 
 [[audits.whatsys]]

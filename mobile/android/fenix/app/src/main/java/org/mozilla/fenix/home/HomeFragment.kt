@@ -6,7 +6,6 @@ package org.mozilla.fenix.home
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.net.ConnectivityManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -27,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.content.getSystemService
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Observer
@@ -50,6 +49,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.compose.base.modifier.thenConditional
 import mozilla.components.compose.base.snackbar.Snackbar
 import mozilla.components.compose.base.snackbar.displaySnackbar
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarState
@@ -66,8 +66,10 @@ import mozilla.components.lib.state.ext.flow
 import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.service.nimbus.messaging.Message
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
+import mozilla.components.support.ktx.android.view.createWindowInsetsController
 import mozilla.components.support.ktx.android.view.toScope
 import mozilla.components.support.utils.BuildManufacturerChecker
+import mozilla.components.support.utils.ColorUtils.isDark
 import mozilla.components.support.utils.DateTimeProvider
 import mozilla.components.support.utils.DefaultDateTimeProvider
 import mozilla.components.support.utils.ext.navigateToDefaultBrowserAppsSettings
@@ -84,6 +86,7 @@ import org.mozilla.fenix.browser.BrowserFragmentDirections
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.browser.tabstrip.TabStrip
 import org.mozilla.fenix.browser.tabstrip.TabStripColors
+import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.HomepageThumbnailIntegration
 import org.mozilla.fenix.components.LensFeature
 import org.mozilla.fenix.components.QrScanFenixFeature
@@ -92,9 +95,9 @@ import org.mozilla.fenix.components.VoiceSearchFeature
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.appstate.AppAction.ContentRecommendationsAction
+import org.mozilla.fenix.components.appstate.AppAction.MessagingAction
 import org.mozilla.fenix.components.appstate.AppAction.MessagingAction.MicrosurveyAction
 import org.mozilla.fenix.components.appstate.AppAction.ReviewPromptAction.CheckIfEligibleForReviewPrompt
-import org.mozilla.fenix.components.appstate.AppAction.SportsWidgetAction
 import org.mozilla.fenix.components.appstate.AppState
 import org.mozilla.fenix.components.components
 import org.mozilla.fenix.components.metrics.installSourcePackage
@@ -103,7 +106,6 @@ import org.mozilla.fenix.compose.snackbar.SnackbarState
 import org.mozilla.fenix.ext.application
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.hideToolbar
-import org.mozilla.fenix.ext.isOnline
 import org.mozilla.fenix.ext.nav
 import org.mozilla.fenix.ext.recordEventInNimbus
 import org.mozilla.fenix.ext.requireComponents
@@ -126,8 +128,6 @@ import org.mozilla.fenix.home.sessioncontrol.DefaultSessionControlController
 import org.mozilla.fenix.home.sessioncontrol.SessionControlController
 import org.mozilla.fenix.home.sessioncontrol.SessionControlControllerCallback
 import org.mozilla.fenix.home.sessioncontrol.SessionControlInteractor
-import org.mozilla.fenix.home.sports.DefaultSportsController
-import org.mozilla.fenix.home.sports.SportCardErrorState
 import org.mozilla.fenix.home.store.HomeToolbarStoreBuilder
 import org.mozilla.fenix.home.store.HomepageState
 import org.mozilla.fenix.home.termsofuse.DefaultPrivacyNoticeBannerController
@@ -178,6 +178,7 @@ import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.allowUndo
 import org.mozilla.fenix.utils.getUndoDelay
 import org.mozilla.fenix.utils.showAddSearchWidgetPromptIfSupported
+import org.mozilla.fenix.wallpapers.LocalWallpaperState
 import org.mozilla.fenix.wallpapers.Wallpaper
 import java.lang.ref.WeakReference
 import org.mozilla.fenix.ipprotection.store.Surface as IPProtectionSurface
@@ -417,6 +418,7 @@ class HomeFragment : Fragment() {
 
         homeNavigationBar = HomeNavigationBar(
             toolbarStore = toolbarStore,
+            browsingModeManager = activity.browsingModeManager,
             settings = activity.components.settings,
             hideWhenKeyboardShown = true,
         )
@@ -594,61 +596,111 @@ class HomeFragment : Fragment() {
                     settings.shouldShowMicrosurveyPrompt = microsurveyVisible
                 }
 
-                Box(modifier = Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
-                    if (!appState.value.mode.isPrivate) {
-                        WallpaperBackground(
-                            wallpaper = appState.value.wallpaperState.currentWallpaper,
-                            loadBitmap = components.useCases.wallpaperUseCases.loadBitmap::invoke,
-                            onLoadFailed = {
-                                requireComponents.settings.currentWallpaperTextColor = 0L
-                                showComposeSnackbar(
-                                    SnackbarState(
-                                        message = resources.getString(
-                                            R.string.wallpaper_select_error_snackbar_message,
-                                        ),
-                                    ),
-                                )
-                            },
-                        )
-                    }
+                val isPrivateMode = appState.value.mode.isPrivate
+                val currentWallpaper = appState.value.wallpaperState.currentWallpaper
+                val universalEdgeToEdge = settings.enableUniversalEdgeToEdgeWallpapers
 
-                    Scaffold(
+                LaunchedEffect(currentWallpaper.name, isPrivateMode, universalEdgeToEdge) {
+                    if (universalEdgeToEdge) {
+                        applyWallpaperSystemBarsTheme(activity, settings, isPrivateMode)
+                    }
+                }
+
+                CompositionLocalProvider(LocalWallpaperState provides appState.value.wallpaperState) {
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .imePadding(),
-                        topBar = {
-                            if (isToolbarAtTop) {
-                                toolbarView.Content()
-                            }
-                        },
-                        bottomBar = {
-                            if (isToolbarAtTop) {
-                                homeNavigationBar?.Content()
-                            } else {
-                                toolbarView.Content()
-                            }
-                        },
-                        containerColor = Color.Transparent,
-                    ) { innerPadding ->
-                        HomeContent(
-                            appState = appState.value,
-                            privacyNoticeBannerState = privacyNoticeBannerState.value,
-                            settings = settings,
-                            innerPadding = innerPadding,
-                            microsurveyVisible = microsurveyVisible,
-                            microsurveyMessage = appState.value.messaging.messageToShow[
-                                FenixMessageSurfaceId.MICROSURVEY,
-                            ],
-                            onMicrosurveyDismiss = {
-                                activity.isMicrosurveyPromptDismissed.value = true
+                            .thenConditional(
+                                // Without the universal treatment the wallpaper is inset by the system
+                                // bars; with it, the wallpaper stays edge-to-edge and only the Scaffold
+                                // content is inset (below).
+                                Modifier
+                                    .systemBarsPadding()
+                                    .displayCutoutPadding(),
+                            ) { !universalEdgeToEdge },
+                    ) {
+                        if (!isPrivateMode) {
+                            WallpaperBackground(
+                                wallpaper = currentWallpaper,
+                                loadBitmap = components.useCases.wallpaperUseCases.loadBitmap::invoke,
+                                onLoadFailed = {
+                                    requireComponents.settings.currentWallpaperTextColor = 0L
+                                    showComposeSnackbar(
+                                        SnackbarState(
+                                            message = resources.getString(
+                                                R.string.wallpaper_select_error_snackbar_message,
+                                            ),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+
+                        Scaffold(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .thenConditional(
+                                    Modifier
+                                        .systemBarsPadding()
+                                        .displayCutoutPadding(),
+                                ) { universalEdgeToEdge }
+                                .imePadding(),
+                            topBar = {
+                                if (isToolbarAtTop) {
+                                    toolbarView.Content()
+                                }
                             },
-                        )
+                            bottomBar = {
+                                if (isToolbarAtTop) {
+                                    homeNavigationBar?.Content()
+                                } else {
+                                    toolbarView.Content()
+                                }
+                            },
+                            containerColor = Color.Transparent,
+                        ) { innerPadding ->
+                            HomeContent(
+                                appState = appState.value,
+                                privacyNoticeBannerState = privacyNoticeBannerState.value,
+                                settings = settings,
+                                innerPadding = innerPadding,
+                                microsurveyVisible = microsurveyVisible,
+                                microsurveyMessage = appState.value.messaging.messageToShow[
+                                    FenixMessageSurfaceId.MICROSURVEY,
+                                ],
+                                onMicrosurveyDismiss = {
+                                    activity.isMicrosurveyPromptDismissed.value = true
+                                },
+                            )
+                        }
                     }
                 }
 
                 LaunchedEffect(Unit) {
                     onFirstHomepageFrameDrawn()
                 }
+            }
+        }
+    }
+
+    /**
+     * Matches the status bar and navigation bar icon appearance to the current wallpaper's text
+     * color so they stay legible over the edge-to-edge wallpaper. Falls back to the theme's system
+     * bar appearance when there is no wallpaper text color or while in private browsing mode.
+     */
+    private fun applyWallpaperSystemBarsTheme(
+        activity: HomeActivity,
+        settings: Settings,
+        isPrivateMode: Boolean,
+    ) {
+        val wallpaperTextColor = settings.currentWallpaperTextColor
+        if (isPrivateMode || wallpaperTextColor == 0L) {
+            activity.themeManager.applyStatusBarTheme(activity)
+        } else {
+            val isLightAppearance = isDark(wallpaperTextColor.toInt())
+            activity.window.createWindowInsetsController().apply {
+                isAppearanceLightStatusBars = isLightAppearance
+                isAppearanceLightNavigationBars = isLightAppearance
             }
         }
     }
@@ -936,33 +988,16 @@ class HomeFragment : Fragment() {
         // update it manually here.
         components.useCases.sessionUseCases.updateLastAccess()
 
-        val sportsWidgetState = components.appStore.state.sportsWidgetState
-        val needsFetch = sportsWidgetState.hasWorldCupStarted || sportsWidgetState.isOneWeekToWorldCup
-        if (sportsWidgetState.isShown && (needsFetch || sportsWidgetState.isCountdownShown)) {
-            // Fetches the full tournament schedule once we're within seven days of kickoff
-            // or past it. The middleware caches the response so a later team selection
-            // re-derives cards without another network call.
-            //
-            // When offline, skip the fetch and surface ConnectionInterrupted so the widget
-            // shows an error card instead of the countdown / promo flow. Countdown mode
-            // (pre-7-day window) has no data to fetch, but still flips to the error card
-            // when offline so the user knows the widget isn't current. Conversely, when
-            // back online with nothing to fetch (countdown phase), clear any stale error
-            // so the countdown UI returns without requiring a manual Refresh tap.
-            val isOnline = requireContext().getSystemService<ConnectivityManager>()?.isOnline() == true
-            val action = when {
-                !isOnline -> SportsWidgetAction.FetchFailed(SportCardErrorState.ConnectionInterrupted)
-                needsFetch -> SportsWidgetAction.FetchMatches
-                else -> SportsWidgetAction.ErrorStateCleared
-            }
-            components.appStore.dispatch(action)
-        }
+        evaluateMessagesForMicrosurvey(components)
 
         BiometricAuthenticationManager.biometricAuthenticationNeededInfo.shouldShowAuthenticationPrompt =
             true
         BiometricAuthenticationManager.biometricAuthenticationNeededInfo.authenticationStatus =
             AuthenticationStatus.NOT_AUTHENTICATED
     }
+
+    private fun evaluateMessagesForMicrosurvey(components: Components) =
+        components.appStore.dispatch(MessagingAction.Evaluate(FenixMessageSurfaceId.MICROSURVEY))
 
     override fun onPause() {
         super.onPause()
@@ -1310,17 +1345,6 @@ class HomeFragment : Fragment() {
                 longFoxFeature = requireComponents.core.longFoxFeature,
                 context = requireActivity(),
                 longFoxEnabled = requireComponents.settings.longfoxEnabled,
-            ),
-            sportsController = DefaultSportsController(
-                appStore = requireComponents.appStore,
-                settings = requireComponents.settings,
-                navController = findNavController(),
-                fenixBrowserUseCases = requireComponents.useCases.fenixBrowserUseCases,
-                browserStore = requireComponents.core.store,
-                shareUseCases = requireComponents.useCases.shareUseCases,
-                worldCupLabel = getString(R.string.customize_toggle_world_cup),
-                shareCardTitle = getString(R.string.sports_widget_card_title),
-                connectivityManager = requireContext().getSystemService<ConnectivityManager>(),
             ),
         )
     }

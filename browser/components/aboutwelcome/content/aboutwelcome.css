@@ -897,8 +897,14 @@ div#feature-callout.hidden {
   width: 100%;
   color: var(--fc-button-background);
 }
+#feature-callout .screen[pos=callout] .action-checklist .action-checklist-progress-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 16px;
+}
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-progress-bar {
-  width: 100%;
+  flex: 1;
   height: 6px;
   padding-block: 0;
   background-color: color-mix(in srgb, var(--fc-color) 25%, transparent);
@@ -907,7 +913,6 @@ div#feature-callout.hidden {
   border-radius: 8px;
   display: flex;
   justify-content: flex-start;
-  margin-block-end: 16px;
 }
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-progress-bar .indicator {
   width: var(--action-checklist-progress-bar-progress);
@@ -917,6 +922,13 @@ div#feature-callout.hidden {
   border-radius: 8px;
   opacity: 1;
   transition: var(--progress-bar-transition);
+}
+#feature-callout .screen[pos=callout] .action-checklist .action-checklist-progress-text {
+  min-width: 30px;
+  text-align: end;
+  font-size: 0.875em;
+  font-weight: 600;
+  color: var(--fc-color);
 }
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-items {
   display: flex;
@@ -941,6 +953,7 @@ div#feature-callout.hidden {
 }
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-items button:not(:disabled):hover {
   background-color: var(--fc-button-background-hover);
+  color: var(--fc-button-color-hover);
 }
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-items button:disabled {
   color: var(--fc-color);
@@ -978,6 +991,23 @@ div#feature-callout.hidden {
 #feature-callout .screen[pos=callout] .action-checklist .action-checklist-items button .check-filled {
   background-image: url("chrome://global/skin/icons/check-filled.svg");
   fill: var(--fc-accent-color);
+}
+#feature-callout .screen[pos=callout] .action-checklist .action-checklist-complete-button {
+  background-color: var(--fc-accent-color);
+  color: var(--fc-primary-button-color);
+  border: none;
+  border-radius: 4px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  margin-block-start: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#feature-callout .screen[pos=callout] .action-checklist .action-checklist-complete-button:hover {
+  opacity: 0.9;
+}
+#feature-callout .screen[pos=callout] .action-checklist .action-checklist-complete-button:active {
+  opacity: 0.8;
 }
 panel#feature-callout:is([side=top], [side=bottom]):not([hide-arrow=permanent]) {
   margin-inline: var(--panel-margin-offset);
@@ -3749,6 +3779,22 @@ html {
   opacity: 0.5;
   pointer-events: none;
 }
+.onboardingContainer .pinnable-sites-list.always-visible .pinnable-sites-pin-button {
+  pointer-events: auto;
+  background-color: var(--button-background-color-primary-disabled);
+  color: var(--button-text-color-primary-disabled);
+  opacity: var(--button-opacity-disabled);
+}
+.onboardingContainer .pinnable-sites-list.always-visible .pinnable-sites-pin-button:hover:not(:disabled) {
+  background-color: var(--button-background-color-primary);
+  color: var(--button-text-color-primary);
+  opacity: 1;
+}
+.onboardingContainer .pinnable-sites-list.always-visible .pinnable-sites-pin-button:disabled {
+  opacity: 1;
+  background-color: var(--button-background-color-primary);
+  color: var(--button-text-color-primary);
+}
 .onboardingContainer .tile-title-container {
   margin-inline: 0;
   margin-block: 10px var(--space-xlarge);
@@ -4215,33 +4261,76 @@ html {
 .onboardingContainer.transition-in .screen:not(.dialog-initial) .steps:not(.progress-bar, [above-button]) {
   opacity: 0.2;
 }
-.onboardingContainer .system-prompt-spotlight .inline-icon-container {
-  display: flex;
+.onboardingContainer .system-prompt-spotlight {
+  user-select: none;
 }
-.onboardingContainer .system-prompt-spotlight .welcome-text {
-  align-items: flex-start;
-  padding: 5px;
-}
-.onboardingContainer .system-prompt-spotlight .welcome-text h2 {
-  text-align: start;
-  margin: 0;
-  margin-block: 10px 15px;
-}
-.onboardingContainer .system-prompt-spotlight .brand-logo {
-  margin-block: var(--space-xxsmall);
-}
-.onboardingContainer .system-prompt-spotlight .multi-select-container {
-  margin-inline-start: 23px;
-  margin-block-end: 17px;
-}
-.onboardingContainer .system-prompt-spotlight .additional-cta-container {
-  display: flex;
-  flex-direction: row-reverse;
-  padding-inline-end: 15px;
+.onboardingContainer .system-prompt-spotlight .main-content {
+  min-width: 29em;
+  font-size: 12px;
+  padding: 16px 12px;
+  border-radius: var(--border-radius-medium);
 }
 .onboardingContainer .system-prompt-spotlight .main-content.no-steps {
-  padding-bottom: var(--space-medium);
   margin-inline: auto;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner {
+  gap: 16px;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .inline-icon-container {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .inline-icon-container .logo-container {
+  display: flex;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .inline-icon-container .logo-container .brand-logo {
+  margin: 0;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .welcome-text {
+  align-items: flex-start;
+  padding: 0;
+  margin: 0 4px;
+  gap: 16px;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .welcome-text h1 {
+  font-size: 12px;
+  letter-spacing: normal;
+  margin: 0;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .welcome-text h2 {
+  font-size: 12px;
+  letter-spacing: normal;
+  text-align: start;
+  margin: 0;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .multi-select-container {
+  margin: 0;
+  font-size: 12px;
+  gap: 8px;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .multi-select-container .checkbox-container {
+  margin: 0 4px;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .multi-select-container .checkbox-container > input {
+  margin: 0;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .multi-select-container .checkbox-container > label {
+  padding-inline: var(--checkbox-margin-inline) 0;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .additional-cta-container {
+  display: flex;
+  flex-direction: row-reverse;
+}
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .primary,
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .secondary,
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .additional-cta,
+.onboardingContainer .system-prompt-spotlight .main-content .main-content-inner .submenu-button {
+  font-size: 12px;
+  line-height: normal;
+  padding: var(--button-padding);
+  margin: 0 4px;
 }
 .onboardingContainer.transition-out .noodle {
   opacity: 0;

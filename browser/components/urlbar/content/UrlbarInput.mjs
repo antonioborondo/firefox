@@ -19,6 +19,7 @@ import { UrlbarShared } from "chrome://browser/content/urlbar/UrlbarShared.mjs";
 /**
  * @import { UrlbarSearchOneOffs } from "moz-src:///browser/components/urlbar/UrlbarSearchOneOffs.sys.mjs"
  * @import { SearchEngine } from "moz-src:///toolkit/components/search/SearchEngine.sys.mjs"
+ * @import { SuggestBackendMerino } from "moz-src:///browser/components/urlbar/private/SuggestBackendMerino.sys.mjs"
  */
 
 /**
@@ -48,6 +49,8 @@ const lazy = XPCOMUtils.declareLazy({
   AIWindow:
     "moz-src:///browser/components/aiwindow/ui/modules/AIWindow.sys.mjs",
   ASRouter: "resource:///modules/asrouter/ASRouter.sys.mjs",
+  AppProvidedConfigEngine:
+    "moz-src:///toolkit/components/search/ConfigSearchEngine.sys.mjs",
   BrowserSearchTelemetry:
     "moz-src:///browser/components/search/BrowserSearchTelemetry.sys.mjs",
   BrowserUIUtils: "resource:///modules/BrowserUIUtils.sys.mjs",
@@ -59,9 +62,10 @@ const lazy = XPCOMUtils.declareLazy({
   ExtensionSearchHandler:
     "resource://gre/modules/ExtensionSearchHandler.sys.mjs",
   ExtensionUtils: "resource://gre/modules/ExtensionUtils.sys.mjs",
-  ObjectUtils: "resource://gre/modules/ObjectUtils.sys.mjs",
   PartnerLinkAttribution: "resource:///modules/PartnerLinkAttribution.sys.mjs",
+  PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  QuickSuggest: "moz-src:///browser/components/urlbar/QuickSuggest.sys.mjs",
   ReaderMode: "moz-src:///toolkit/components/reader/ReaderMode.sys.mjs",
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
   SharingUtils: "resource:///modules/SharingUtils.sys.mjs",
@@ -72,6 +76,8 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///browser/components/urlbar/UrlbarUtils.sys.mjs",
   UrlbarProviderOpenTabs:
     "moz-src:///browser/components/urlbar/UrlbarProviderOpenTabs.sys.mjs",
+  UrlbarTokenizer:
+    "moz-src:///browser/components/urlbar/UrlbarTokenizer.sys.mjs",
   UrlbarSearchUtils:
     "moz-src:///browser/components/urlbar/UrlbarSearchUtils.sys.mjs",
   UrlbarUtils: "moz-src:///browser/components/urlbar/UrlbarUtils.sys.mjs",
@@ -242,7 +248,7 @@ ${
   _suppressPrimaryAdjustment = false;
   _lastSearchString = "";
   // Tracks IME composition.
-  #compositionState = lazy.UrlbarUtils.COMPOSITION.NONE;
+  #compositionState = UrlbarShared.COMPOSITION.NONE;
   #compositionClosedPopup = false;
   #compositionHadText = false;
 
@@ -648,6 +654,9 @@ ${
     if (this.#isAddressbar && AppConstants.platform == "macosx") {
       this.#initShareURL();
     }
+    if (this.#isAddressbar) {
+      this._initAutofillDismiss();
+    }
     if (this.sapName == "searchbar") {
       this.#initClearSearchHistory();
     }
@@ -969,7 +978,7 @@ ${
     const previousSelectionStart = this.selectionStart + offset;
     const previousSelectionEnd = this.selectionEnd + offset;
 
-    this._setValue(value, { allowTrim: true, valueIsTyped: !valid });
+    this.setValue(value, { allowTrim: true, valueIsTyped: !valid });
     this.toggleAttribute("usertyping", !valid && value);
 
     if (this.focused && value != previousUntrimmedValue) {
@@ -1581,7 +1590,7 @@ ${
         searchSource: this.getSearchSource(event),
         windowMode: this.windowMode,
       });
-      this.view.onQueryResultRemoved(result.rowIndex);
+      this.view.onQueryResultRemoved(result.id);
       return;
     }
 
@@ -1693,7 +1702,7 @@ ${
           // the urifixup prefs.
           if (
             lazy.UrlbarPrefs.get("browser.fixup.dns_first_for_single_words") &&
-            lazy.UrlbarUtils.looksLikeSingleWordHost(originalUntrimmedValue)
+            UrlbarShared.looksLikeSingleWordHost(originalUntrimmedValue)
           ) {
             url = originalUntrimmedValue;
           }
@@ -1803,6 +1812,7 @@ ${
         }
 
         if (
+          this.#isAddressbar &&
           !this.searchMode &&
           result.heuristic &&
           // If we asked the DNS earlier, avoid the post-facto check.
@@ -1810,8 +1820,7 @@ ${
           // TODO (bug 1642623): for now there is no smart heuristic to skip the
           // DNS lookup, so any value above 0 will run it.
           lazy.UrlbarPrefs.get("dnsResolveSingleWordsAfterSearch") > 0 &&
-          this.window.gKeywordURIFixup &&
-          lazy.UrlbarUtils.looksLikeSingleWordHost(originalUntrimmedValue)
+          UrlbarShared.looksLikeSingleWordHost(originalUntrimmedValue)
         ) {
           // When fixing a single word to a search, the docShell would also
           // query the DNS and if resolved ask the user whether they would
@@ -1861,6 +1870,41 @@ ${
           this._recordSearch(engine, event, actionDetails);
         }
 
+        if (
+          this.#isAddressbar &&
+          !actionDetails.isFormHistory &&
+          !result.payload.inPrivateWindow &&
+          !this.isPrivate &&
+          engine instanceof lazy.AppProvidedConfigEngine &&
+          engine.id == lazy.SearchService.defaultEngine.id
+        ) {
+          let merinoBackend = /** @type {?SuggestBackendMerino} */ (
+            lazy.QuickSuggest.getFeature("SuggestBackendMerino")
+          );
+          if (merinoBackend?.isEnabled) {
+            let selection = (
+              result.payload.suggestion || result.payload.query
+            )?.trim();
+            // Don't record an empty selection, or one that looks like an origin
+            // (e.g. "facebook.com"), which `allowRemoteResults` would otherwise
+            // allow.
+            if (
+              selection &&
+              lazy.UrlUtils.looksLikeOrigin(selection) ==
+                lazy.UrlUtils.LOOKS_LIKE_ORIGIN.NONE
+            ) {
+              // Build a context around the selection so all of
+              // `allowRemoteResults`'s checks apply to it rather than to the
+              // originally typed string.
+              let context = this.#makeQueryContext({ searchString: selection });
+              context.tokens = lazy.UrlbarTokenizer.tokenize(context);
+              merinoBackend
+                .query(selection, { queryContext: context })
+                .catch(console.error);
+            }
+          }
+        }
+
         if (!result.payload.inPrivateWindow) {
           lazy.UrlbarUtils.addToFormHistory(
             this,
@@ -1906,6 +1950,12 @@ ${
             searchSource: this.getSearchSource(event),
             windowMode: this.windowMode,
           });
+          if (result.payload.providesSearchMode) {
+            this.maybeConfirmSearchModeFromResult({
+              result,
+              checkValue: false,
+            });
+          }
           return;
         }
         break;
@@ -2003,11 +2053,12 @@ ${
         lazy.UrlbarUtils.addToInputHistory(url, input).catch(console.error);
       }
 
-      // Re-integration: If the user picks a non-autofill result for a URL
-      // that has a blocked origin, clear the block.
+      // Re-integration: If the user picks a non-autofill result, or a "url"
+      // autofill from manually typing the URL for a blocked origin, clear the
+      // block.
       if (
         lazy.UrlbarPrefs.get("autoFill.adaptiveHistory.enabled") &&
-        !result.autofill &&
+        (!result.autofill || result.autofill.type == "url") &&
         result.type == UrlbarShared.RESULT_TYPE.URL
       ) {
         let isOrigin = lazy.UrlbarUtils.isOriginUrl(url);
@@ -2052,7 +2103,7 @@ ${
         searchSource: this.getSearchSource(event),
         windowMode: this.windowMode,
       })
-      .catch(lazy.logger.error);
+      .catch(e => lazy.logger.error(e));
 
     this.controller.engagementEvent.record(event, {
       result,
@@ -2150,7 +2201,7 @@ ${
       return false;
     }
 
-    // We won't allow trimming when calling _setValue, since it makes too easy
+    // We won't allow trimming when calling setValue, since it makes too easy
     // for the user to wrongly transform `https` into `http`, for example by
     // picking a https://site/path_1 result and editing the path to path_2,
     // then we'd end up visiting http://site/path_2.
@@ -2167,7 +2218,7 @@ ${
       result.autofill ? this._lastSearchString : this.value
     );
     if (canonizedUrl) {
-      this._setValue(canonizedUrl);
+      this.setValue(canonizedUrl);
 
       this.setResultForCurrentValue(result);
       return true;
@@ -2195,7 +2246,7 @@ ${
         });
       }
       if (!enteredSearchMode) {
-        this._setValue(this.#getValueFromResult(result), {
+        this.setValue(this.#getValueFromResult(result), {
           actionType: this.#getActionTypeFromResult(result),
         });
         this.searchMode = null;
@@ -2206,7 +2257,7 @@ ${
 
     if (!result.autofill) {
       let value = this.#getValueFromResult(result, { urlOverride, element });
-      this._setValue(value, {
+      this.setValue(value, {
         actionType: this.#getActionTypeFromResult(result),
       });
     }
@@ -2332,7 +2383,7 @@ ${
       !this.value.endsWith(" ")
     ) {
       this._autofillPlaceholder = null;
-      this._setValue(this.userTypedValue);
+      this.setValue(this.userTypedValue);
     }
 
     return false;
@@ -2431,7 +2482,7 @@ ${
    *   Object options
    * @param {SearchEngine} [options.searchEngine]
    *   Search engine to use when the search is using a known alias.
-   * @param {UrlbarUtils.SEARCH_MODE_ENTRY} [options.searchModeEntry]
+   * @param {UrlbarShared.SEARCH_MODE_ENTRY} [options.searchModeEntry]
    *   If provided, we will record this parameter as the search mode entry point
    *   in Telemetry. Consumers should provide this if they expect their call
    *   to enter search mode.
@@ -2522,7 +2573,7 @@ ${
 
     let mode =
       this.#isAddressbar &&
-      lazy.UrlbarUtils.LOCAL_SEARCH_MODES.find(m => m.restrict == token);
+      UrlbarShared.LOCAL_SEARCH_MODES.find(m => m.restrict == token);
     if (mode) {
       // Return a copy so callers don't modify the object in LOCAL_SEARCH_MODES.
       return { ...mode };
@@ -2681,7 +2732,7 @@ ${
    *   A result source to restrict to.
    * @param {string} searchMode.entry
    *   How search mode was entered. This is recorded in event telemetry. One of
-   *   the values in UrlbarUtils.SEARCH_MODE_ENTRY.
+   *   the values in UrlbarShared.SEARCH_MODE_ENTRY.
    * @param {boolean} [searchMode.isPreview]
    *   If true, we will preview search mode. Search mode preview does not record
    *   telemetry and has slighly different UI behavior. The preview is exited in
@@ -2696,7 +2747,7 @@ ${
     let currentSearchMode = this.getSearchMode(browser);
     let areSearchModesSame =
       (!currentSearchMode && !searchMode) ||
-      lazy.ObjectUtils.deepEqual(currentSearchMode, searchMode);
+      UrlbarShared.deepEqual(currentSearchMode, searchMode);
 
     // Exit search mode if the passed-in engine is invalid or hidden.
     let engine;
@@ -2746,7 +2797,7 @@ ${
 
     if (searchMode) {
       searchMode.isPreview = isPreview;
-      if (lazy.UrlbarUtils.SEARCH_MODE_ENTRY.has(entry)) {
+      if (UrlbarShared.SEARCH_MODE_ENTRY.has(entry)) {
         searchMode.entry = entry;
       } else {
         // If we see this value showing up in telemetry, we should review
@@ -2890,7 +2941,7 @@ ${
   }
 
   set value(val) {
-    this._setValue(val, { allowTrim: true });
+    this.setValue(val, { allowTrim: true });
   }
 
   get untrimmedValue() {
@@ -3105,7 +3156,7 @@ ${
     this.searchMode = searchMode;
 
     let value = result.payload.query?.trimStart() || "";
-    this._setValue(value);
+    this.setValue(value);
 
     if (startQuery) {
       this.startQuery({ allowAutofill: false });
@@ -3406,7 +3457,7 @@ ${
    *
    * @returns {string} The set value.
    */
-  _setValue(
+  setValue(
     val,
     {
       allowTrim = false,
@@ -3529,6 +3580,7 @@ ${
     // trim the http protocol from the input value, as https-first may upgrade
     // it to https, breaking user expectations.
     let stripHttp =
+      this.#isAddressbar &&
       result.heuristic &&
       result.payload.url.startsWith("http://") &&
       this.userTypedValue &&
@@ -4048,7 +4100,7 @@ ${
   }) {
     // The autofilled value may be a URL that includes a scheme at the
     // beginning.  Do not allow it to be trimmed.
-    this._setValue(value, { untrimmedValue });
+    this.setValue(value, { untrimmedValue });
     this.inputField.setSelectionRange(selectionStart, selectionEnd);
     this._autofillPlaceholder = {
       value,
@@ -4500,7 +4552,7 @@ ${
     }
 
     if (moveCursorToStart) {
-      this._setValue(this._untrimmedValue, {
+      this.setValue(this._untrimmedValue, {
         valueIsTyped: this.valueIsTyped,
       });
       this.setSelectionRange(0, 0);
@@ -4542,7 +4594,7 @@ ${
       selectionEnd += offset;
     }
 
-    this._setValue(this._untrimmedValue, {
+    this.setValue(this._untrimmedValue, {
       valueIsTyped: this.valueIsTyped,
     });
 
@@ -4639,6 +4691,124 @@ ${
     });
 
     insertLocation.insertAdjacentElement("afterend", pasteAndGo);
+  }
+
+  // Adds "Dismiss" and "Forget this site" entries to the urlbar input context
+  // menu, both hidden unless the heuristic result is autofill.
+  _initAutofillDismiss() {
+    let contextMenu = this.querySelector("moz-input-box").menupopup;
+    let insertLocation = this.#findMenuItemLocation("cmd_selectAll");
+    if (!insertLocation) {
+      return;
+    }
+
+    let separator = this.document.createXULElement("menuseparator");
+    separator.setAttribute("anonid", "urlbar-input-autofill-dismiss-separator");
+
+    let dismiss = this.document.createXULElement("menuitem");
+    dismiss.setAttribute("anonid", "urlbar-input-dismiss-autofill");
+    this.document.l10n.setAttributes(dismiss, "urlbar-input-dismiss-autofill");
+    dismiss.addEventListener("command", () => {
+      this.#dismissAdaptiveAutofillFromContextMenu("dismiss");
+    });
+
+    let forget = this.document.createXULElement("menuitem");
+    forget.setAttribute("anonid", "urlbar-input-remove-from-history");
+    this.document.l10n.setAttributes(
+      forget,
+      "urlbar-input-remove-from-history"
+    );
+    forget.addEventListener("command", () => {
+      this.#dismissAdaptiveAutofillFromContextMenu("forget");
+    });
+
+    insertLocation.insertAdjacentElement("afterend", separator);
+    separator.insertAdjacentElement("afterend", dismiss);
+    dismiss.insertAdjacentElement("afterend", forget);
+
+    contextMenu.addEventListener("popupshowing", () => {
+      let { showDismiss, showForget } =
+        this.#autofillDismissContextMenuVisibility();
+      separator.hidden = !showDismiss && !showForget;
+      dismiss.hidden = !showDismiss;
+      forget.hidden = !showForget;
+    });
+  }
+
+  /**
+   * Computes whether the autofill dismiss/forget context menu items should be
+   * shown for the current heuristic autofill result.
+   *
+   * @returns {{ showDismiss: boolean, showForget: boolean }}
+   *   showDismiss is true when the "Dismiss" item should be visible, which
+   *   requires adaptive history autofill to be enabled, the current heuristic
+   *   result to be an autofill of type "adaptive_url", "adaptive_origin" or
+   *   "origin", and the window to not be private. showForget is true when the
+   *   "Remove from history" item should be visible, which requires the
+   *   autofilled URL to be a deep link.
+   */
+  #autofillDismissContextMenuVisibility() {
+    let hidden = { showDismiss: false, showForget: false };
+
+    if (!lazy.UrlbarPrefs.get("autoFill.adaptiveHistory.enabled")) {
+      return hidden;
+    }
+
+    let result = this._resultForCurrentValue;
+    if (!result?.heuristic || !result.autofill) {
+      return hidden;
+    }
+
+    let type = result.autofill.type;
+    if (
+      type !== "adaptive_url" &&
+      type !== "adaptive_origin" &&
+      type !== "origin"
+    ) {
+      return hidden;
+    }
+
+    let isOrigin = lazy.UrlbarUtils.isOriginUrl(result.payload.url);
+    return {
+      showDismiss: !this.isPrivate,
+      showForget: !isOrigin,
+    };
+  }
+
+  /**
+   * Dismisses the current heuristic autofill result.
+   *
+   * @param {"dismiss" | "forget"} action
+   *   "dismiss" blocks the autofill pairing for a period of time.
+   *   "forget" removes the URL from history entirely.
+   */
+  async #dismissAdaptiveAutofillFromContextMenu(action) {
+    let result = this._resultForCurrentValue;
+    if (!result?.heuristic || !result.autofill) {
+      return;
+    }
+
+    Glean.urlbarAutofill.inputContextMenuDismissal[action].add(1);
+
+    let { url } = result.payload;
+    if (action === "forget") {
+      await lazy.PlacesUtils.history.remove(url).catch(console.error);
+    } else {
+      let blockUntilMs =
+        Date.now() + lazy.UrlbarPrefs.get("autoFill.dismissalBlockDurationMs");
+      await lazy.UrlbarUtils.blockAutofill(url, blockUntilMs).catch(
+        console.error
+      );
+    }
+
+    lazy.UrlbarUtils.clearAutofillBackspaceEntryForUrl(url);
+
+    this.setValue(this._lastSearchString);
+    this.startQuery({
+      searchString: this._lastSearchString,
+      allowAutofill: false,
+      resetSearchState: false,
+    });
   }
 
   /**
@@ -5126,7 +5296,7 @@ ${
   #maybeSelectAll() {
     if (
       !this.#preventClickSelectsAll &&
-      this.#compositionState != lazy.UrlbarUtils.COMPOSITION.COMPOSING &&
+      this.#compositionState != UrlbarShared.COMPOSITION.COMPOSING &&
       this.focused &&
       this.inputField.selectionStart == this.inputField.selectionEnd
     ) {
@@ -5300,7 +5470,7 @@ ${
     // This is necessary when a protocol was typed, but the whole url has
     // invalid parts, like the origin, then editing and confirming the trimmed
     // value would execute a search instead of visiting the typed url.
-    if (this._protocolIsTrimmed) {
+    if (this.#isAddressbar && this._protocolIsTrimmed) {
       let untrim = false;
       let fixedURI = this._getURIFixupInfo(this.value)?.preferredURI;
       if (fixedURI) {
@@ -5321,7 +5491,7 @@ ${
         }
       }
       if (untrim) {
-        this._setValue(this._untrimmedValue);
+        this.setValue(this._untrimmedValue);
       }
     }
 
@@ -5483,15 +5653,12 @@ ${
     let compositionClosedPopup = this.#compositionClosedPopup;
 
     // Clear composition values if we're no more composing.
-    if (this.#compositionState != lazy.UrlbarUtils.COMPOSITION.COMPOSING) {
-      this.#compositionState = lazy.UrlbarUtils.COMPOSITION.NONE;
+    if (this.#compositionState != UrlbarShared.COMPOSITION.COMPOSING) {
+      this.#compositionState = UrlbarShared.COMPOSITION.NONE;
       this.#compositionClosedPopup = false;
     }
 
-    if (
-      compositionState == lazy.UrlbarUtils.COMPOSITION.COMPOSING &&
-      event.data
-    ) {
+    if (compositionState == UrlbarShared.COMPOSITION.COMPOSING && event.data) {
       this.#compositionHadText = true;
     }
 
@@ -5543,8 +5710,8 @@ ${
     // and we didn't close the popup on composition start.
     if (
       !lazy.UrlbarPrefs.get("keepPanelOpenDuringImeComposition") &&
-      (compositionState == lazy.UrlbarUtils.COMPOSITION.COMPOSING ||
-        (compositionState == lazy.UrlbarUtils.COMPOSITION.CANCELED &&
+      (compositionState == UrlbarShared.COMPOSITION.COMPOSING ||
+        (compositionState == UrlbarShared.COMPOSITION.CANCELED &&
           !compositionClosedPopup))
     ) {
       return;
@@ -5554,7 +5721,7 @@ ${
     // undoing/redoing.
     const allowAutofill =
       (!lazy.UrlbarPrefs.get("keepPanelOpenDuringImeComposition") ||
-        compositionState !== lazy.UrlbarUtils.COMPOSITION.COMPOSING) &&
+        compositionState !== UrlbarShared.COMPOSITION.COMPOSING) &&
       !event.inputType?.startsWith("delete") &&
       !event.inputType?.startsWith("history") &&
       !lazy.UrlbarUtils.isPasteEvent(event) &&
@@ -5656,7 +5823,7 @@ ${
       event.stopImmediatePropagation();
 
       const value = oldStart + pasteData + oldEnd;
-      this._setValue(value, { valueIsTyped: true });
+      this.setValue(value, { valueIsTyped: true });
       this.userTypedValue = value;
 
       // Since we prevent the default paste event, we have to ensure the
@@ -5897,10 +6064,10 @@ ${
   }
 
   _on_compositionstart() {
-    if (this.#compositionState == lazy.UrlbarUtils.COMPOSITION.COMPOSING) {
+    if (this.#compositionState == UrlbarShared.COMPOSITION.COMPOSING) {
       throw new Error("Trying to start a nested composition?");
     }
-    this.#compositionState = lazy.UrlbarUtils.COMPOSITION.COMPOSING;
+    this.#compositionState = UrlbarShared.COMPOSITION.COMPOSING;
     this.#compositionHadText = false;
 
     if (lazy.UrlbarPrefs.get("keepPanelOpenDuringImeComposition")) {
@@ -5929,7 +6096,7 @@ ${
   }
 
   _on_compositionend(event) {
-    if (this.#compositionState != lazy.UrlbarUtils.COMPOSITION.COMPOSING) {
+    if (this.#compositionState != UrlbarShared.COMPOSITION.COMPOSING) {
       throw new Error("Trying to stop a non existing composition?");
     }
 
@@ -5944,8 +6111,8 @@ ${
     // We can't yet retrieve the committed value from the editor, since it isn't
     // completely committed yet. We'll handle it at the next input event.
     this.#compositionState = event.data
-      ? lazy.UrlbarUtils.COMPOSITION.COMMIT
-      : lazy.UrlbarUtils.COMPOSITION.CANCELED;
+      ? UrlbarShared.COMPOSITION.COMMIT
+      : UrlbarShared.COMPOSITION.CANCELED;
 
     // Certain IMEs fire a spurious empty composition after each commit without
     // a subsequent input event. If this composition was empty throughout and it
@@ -5957,7 +6124,7 @@ ${
       this.#compositionClosedPopup &&
       !lazy.UrlbarPrefs.get("keepPanelOpenDuringImeComposition")
     ) {
-      this.#compositionState = lazy.UrlbarUtils.COMPOSITION.NONE;
+      this.#compositionState = UrlbarShared.COMPOSITION.NONE;
       this.#compositionClosedPopup = false;
       this.startQuery({ resetSearchState: false, event });
     }
@@ -6463,7 +6630,7 @@ class AddSearchEngineHelper {
     if (engines1?.length != engines2?.length) {
       return false;
     }
-    return lazy.ObjectUtils.deepEqual(
+    return UrlbarShared.deepEqual(
       engines1.map(e => e.title),
       engines2.map(e => e.title)
     );

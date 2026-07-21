@@ -3,21 +3,18 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "gfxGraphiteShaper.h"
-#include "nsString.h"
+
+#include "ThebesRLBox.h"
 #include "gfxContext.h"
 #include "gfxFontConstants.h"
 #include "gfxTextRun.h"
-
 #include "graphite2/Font.h"
 #include "graphite2/GraphiteExtra.h"
 #include "graphite2/Segment.h"
-
 #include "harfbuzz/hb.h"
-
 #include "mozilla/ScopeExit.h"
 #include "mozilla/Utf16.h"
-
-#include "ThebesRLBox.h"
+#include "nsString.h"
 
 #define FloatToFixed(f) (65536 * (f))
 #define FixedToFloat(f) ((f) * (1.0 / 65536.0))
@@ -250,6 +247,9 @@ bool gfxGraphiteShaper::ShapeText(const char16_t* aText, uint32_t aOffset,
   nsresult rv =
       SetGlyphsFromSegment(aShapedText, aOffset, aLength, aText,
                            t_aText.to_opaque(), seg.to_opaque(), aRounding);
+  if (NS_FAILED(rv)) {
+    aShapedText->ClearGlyphs();
+  }
 
   sandbox_invoke(*mSandbox, gr_seg_destroy, seg);
 

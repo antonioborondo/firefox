@@ -1363,9 +1363,17 @@ export var Bookmarks = Object.freeze({
 
       await removeBookmarks(removeItems, options);
 
+      let untaggedURLs = new Set();
+      for (let item of removeItems) {
+        if (item.url && item._grandParentId == lazy.PlacesUtils.tagsFolderId) {
+          untaggedURLs.add(item.url.href);
+        }
+      }
+      let entriesByURL = untaggedURLs.size
+        ? await fetchBookmarksByURLs([...untaggedURLs], { concurrent: true })
+        : new Map();
       // Notify bookmark-removed to listeners.
       let notifications = [];
-
       for (let item of removeItems) {
         let isUntagging = item._grandParentId == lazy.PlacesUtils.tagsFolderId;
         let url = "";
@@ -1390,9 +1398,7 @@ export var Bookmarks = Object.freeze({
         );
 
         if (isUntagging) {
-          for (let entry of await fetchBookmarksByURL(item, {
-            concurrent: true,
-          })) {
+          for (let entry of entriesByURL.get(url) || []) {
             notifications.push(
               new PlacesBookmarkTags({
                 id: entry._id,
@@ -1650,12 +1656,11 @@ export var Bookmarks = Object.freeze({
       return Object.assign({}, r);
     });
 
-    if (options.includePath) {
+    if (options.includePath && results.length) {
+      let parentGuids = [...new Set(results.map(r => r.parentGuid))];
+      let pathsByGuid = await retrieveFullBookmarkPaths(parentGuids);
       for (let result of results) {
-        let folderPath = await retrieveFullBookmarkPath(result.parentGuid);
-        if (folderPath) {
-          result.path = folderPath;
-        }
+        result.path = pathsByGuid.get(result.parentGuid) ?? [];
       }
     }
 
@@ -2590,7 +2595,6 @@ async function fetchBookmarksByGUIDPrefix(info, options = {}) {
   );
 }
 
-// eslint-disable-next-line no-unused-vars
 async function fetchBookmarksByURLs(urls, options = {}) {
   if (!urls.length) {
     throw new Error("URLs array must not be empty");
@@ -3240,8 +3244,22 @@ var removeFoldersContents = async function (db, folderGuids, options) {
 
   // Notify listeners in reverse order to serve children before parents.
   let { source = Bookmarks.SOURCES.DEFAULT } = options;
+  itemsRemoved.reverse();
+
+  let untaggedUrls = new Set();
+  for (let item of itemsRemoved) {
+    if (item.url && item._grandParentId == lazy.PlacesUtils.tagsFolderId) {
+      untaggedUrls.add(item.url.href);
+    }
+  }
+  let entriesByUrl = untaggedUrls.size
+    ? // Cannot use {concurrent: true} here because removeFolderContents is invoked inside eraseEverything transaction,
+      // which is already using a connection. Using {concurrent: true} would try to use a different connection and fail.
+      await fetchBookmarksByURLs([...untaggedUrls])
+    : new Map();
   let notifications = [];
-  for (let item of itemsRemoved.reverse()) {
+
+  for (let item of itemsRemoved) {
     let isUntagging = item._grandParentId == lazy.PlacesUtils.tagsFolderId;
     let url = "";
     if (item.type == Bookmarks.TYPE_BOOKMARK) {
@@ -3267,7 +3285,7 @@ var removeFoldersContents = async function (db, folderGuids, options) {
     );
 
     if (isUntagging) {
-      for (let entry of await fetchBookmarksByURL(item, true)) {
+      for (let entry of entriesByUrl.get(url) || []) {
         notifications.push(
           new PlacesBookmarkTags({
             id: entry._id,
@@ -3371,41 +3389,60 @@ function adjustSeparatorsSyncCounter(
 /**
  * Return the full path, from parent to root folder, of a bookmark.
  *
- * @param {string} guid
- *        The globally unique identifier of the item to determine the full
+ * @param {string[]} guids
+ *        An array of globally unique identifiers to determine the full
  *        bookmark path for.
  * @param {object} [options]
  * @param {boolean} [options.concurrent]
  *   Queries concurrently to any writes, returning results faster. On the
  *   negative side, it may return stale information missing the currently
  *   ongoing write.
- * @returns {Promise<{guid: string, title: string}[]>} When the query is
- *   complete, resolves to an array of {guid, title} objects that represent the
- *   full path from parent to root for the passed in bookmark. Rejects if an
- *   error happens while querying.
+ * @returns {Promise<Map<string, {guid: string, title: string}[]>>} When the
+ *   query is complete, resolves to a Map from each input guid to an array of
+ *   {guid, title} objects representing the full path from parent to root.
+ *   Rejects if an error happens while querying.
  */
-async function retrieveFullBookmarkPath(guid, options = {}) {
+async function retrieveFullBookmarkPaths(guids, options = {}) {
+  if (!guids || !guids.length) {
+    throw new Error("No GUIDs provided to retrieveFullBookmarkPaths.");
+  }
+
   let query = async function (db) {
     let rows = await db.executeCached(
-      `WITH RECURSIVE parents(guid, _id, _parent, title) AS
-          (SELECT guid, id AS _id, parent AS _parent,
+      `WITH RECURSIVE parents(start_guid, guid, _id, _parent, title) AS
+          (SELECT guid AS start_guid, guid, id AS _id, parent AS _parent,
                   IFNULL(title, '') AS title
            FROM moz_bookmarks
-           WHERE guid = :pguid
+           WHERE guid IN carray(:guidArray)
            UNION ALL
-           SELECT b.guid, b.id AS _id, b.parent AS _parent,
+           SELECT p.start_guid, b.guid, b.id AS _id, b.parent AS _parent,
                   IFNULL(b.title, '') AS title
            FROM moz_bookmarks b
-           INNER JOIN parents ON b.id=parents._parent)
+           INNER JOIN parents p ON b.id = p._parent)
         SELECT * FROM parents WHERE guid != :rootGuid;
       `,
-      { pguid: guid, rootGuid: lazy.PlacesUtils.bookmarks.rootGuid }
+      { guidArray: guids, rootGuid: lazy.PlacesUtils.bookmarks.rootGuid }
     );
 
-    return rows.reverse().map(r => ({
-      guid: r.getResultByName("guid"),
-      title: r.getResultByName("title"),
-    }));
+    let pathsByGuid = new Map();
+    for (let r of rows) {
+      let startGuid = r.getResultByName("start_guid");
+      let node = {
+        guid: r.getResultByName("guid"),
+        title: r.getResultByName("title"),
+      };
+
+      if (!pathsByGuid.has(startGuid)) {
+        pathsByGuid.set(startGuid, []);
+      }
+      pathsByGuid.get(startGuid).push(node);
+    }
+
+    for (let pathArray of pathsByGuid.values()) {
+      pathArray.reverse();
+    }
+
+    return pathsByGuid;
   };
 
   if (options.concurrent) {
@@ -3413,7 +3450,7 @@ async function retrieveFullBookmarkPath(guid, options = {}) {
     return query(db);
   }
   return lazy.PlacesUtils.withConnectionWrapper(
-    "Bookmarks.sys.mjs: retrieveFullBookmarkPath",
+    "Bookmarks.sys.mjs: retrieveFullBookmarkPaths",
     query
   );
 }

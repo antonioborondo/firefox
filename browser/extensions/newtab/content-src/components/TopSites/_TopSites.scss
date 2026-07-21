@@ -501,13 +501,15 @@ $calculated-max-width-twice-widest: $break-point-widest + 2 * $card-width;
     visibility: hidden;
   }
 
-  // Zero-pin drop placeholder keeps its slot but stays hidden until the drag is
-  // over the drop zone, so only the drop zone shows by default.
+  // Zero-pin drop placeholder keeps its slot but stays invisible until the drag
+  // is over the drop zone. opacity (not visibility) so it stays hit-testable:
+  // when it's the only cell on a new row, visibility:hidden drops it from
+  // hit-testing and dragover never lands on it, so it never reveals.
   &.zero-pin-placeholder {
-    visibility: hidden;
+    opacity: 0;
 
     &.over {
-      visibility: visible;
+      opacity: 1;
     }
   }
 
@@ -700,13 +702,6 @@ $calculated-max-width-twice-widest: $break-point-widest + 2 * $card-width;
       }
     }
 
-    .enable-custom-image-input {
-      display: inline-block;
-      font-size: var(--font-size-small);
-      margin-block-start: var(--space-xsmall);
-      cursor: pointer;
-    }
-
     .custom-image-input-container {
       margin-block-start: var(--space-xsmall);
 
@@ -803,6 +798,19 @@ $calculated-max-width-twice-widest: $break-point-widest + 2 * $card-width;
   .actions {
     justify-content: flex-end;
     padding: var(--space-large) var(--space-xlarge);
+  }
+
+  // "Use a custom image" and the action buttons share one padded row.
+  .topsite-form-footer {
+    display: flex;
+    align-items: center;
+    padding: var(--space-large) var(--space-xlarge);
+
+    .actions {
+      margin-inline-start: auto;
+      padding: 0;
+      border-block-start: none;
+    }
   }
 
   @media (max-width: $break-point-medium) {

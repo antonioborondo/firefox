@@ -23,6 +23,7 @@ ChromeUtils.defineESModuleGetters(this, {
   SmartbarMentionsPanelSearch:
     "moz-src:///browser/components/urlbar/SmartbarMentionsPanelSearch.sys.mjs",
   PlacesTestUtils: "resource://testing-common/PlacesTestUtils.sys.mjs",
+  Region: "resource://gre/modules/Region.sys.mjs",
   SessionStore: "resource:///modules/sessionstore/SessionStore.sys.mjs",
   SessionWindowUI: "resource:///modules/sessionstore/SessionWindowUI.sys.mjs",
   sinon: "resource://testing-common/Sinon.sys.mjs",
@@ -53,10 +54,10 @@ let gIntentEngineStub;
 // Minimal RS records returned by the global getRemoteClient stub.
 // Version numbers must match FEATURE_MAJOR_VERSIONS in models/Utils.sys.mjs.
 const MOCK_RS_RECORDS = [
-  ["chat", 7],
+  ["chat", 8],
   ["title-generation", 1],
   ["conversation-starters-sidebar-system", 1],
-  ["conversation-suggestions-sidebar-starter", 2],
+  ["conversation-suggestions-sidebar-starter", 3],
   ["conversation-suggestions-followup", 1],
   ["conversation-suggestions-assistant-limitations", 1],
   ["conversation-suggestions-memories", 1],
@@ -71,6 +72,7 @@ const MOCK_RS_RECORDS = [
   ["memories-message-classification-system", 1],
   ["memories-message-classification-user", 1],
   ["memories-relevant-context", 2],
+  ["search-answer-generation", 1],
 ]
   .map(([feature, major]) => ({
     feature,
@@ -92,31 +94,114 @@ const MOCK_RS_RECORDS = [
       feature: "chat",
       model: "gemini-3.1-flash-lite",
       model_choice_id: "1",
+      model_details: {
+        model: "gemini-3.1-flash-lite",
+        ownerName: "Google",
+        labelId: "fast",
+        shortName: "Gemini 3.1 Flash Lite",
+        brandName: "Gemini",
+      },
       service_type: "ai",
       purpose: "chat",
       parameters: {},
       prompts: "Test system prompt.",
-      version: "v7.0",
+      version: "v8.0",
     },
     {
       feature: "chat",
       model: "qwen3-235b-a22b-instruct-2507-maas",
       model_choice_id: "2",
+      model_details: {
+        model: "qwen3-235b-a22b-instruct-2507-maas",
+        ownerName: "Alibaba",
+        labelId: "allpurpose",
+        shortName: "Qwen 3 235B",
+        brandName: "Qwen",
+      },
       service_type: "ai",
       purpose: "chat",
       parameters: {},
       prompts: "Test system prompt.",
-      version: "v7.0",
+      version: "v8.0",
     },
     {
       feature: "chat",
       model: "gpt-oss-120b",
       model_choice_id: "3",
+      model_details: {
+        model: "gpt-oss-120b",
+        ownerName: "OpenAI",
+        labelId: "personal",
+        shortName: "GPT OSS 120B",
+        brandName: "GPT OSS",
+      },
       service_type: "ai",
       purpose: "chat",
       parameters: {},
       prompts: "Test system prompt.",
-      version: "v7.0",
+      version: "v8.0",
+    },
+    // TODO 2053495
+    // v9 records for mistral release (browser.smartwindow.mistralRelease pref)
+    {
+      feature: "chat",
+      model: "generic",
+      service_type: "ai",
+      parameters: {},
+      prompts: "Test system prompt.",
+      version: "v9.0",
+      is_default: true,
+    },
+    {
+      feature: "chat",
+      model: "gemini-3.1-flash-lite",
+      model_choice_id: "1",
+      model_details: {
+        model: "gemini-3.1-flash-lite",
+        ownerName: "Google",
+        labelId: "fast",
+        shortName: "Gemini 3.1 Flash Lite",
+        brandName: "Gemini",
+      },
+      service_type: "ai",
+      purpose: "chat",
+      parameters: {},
+      prompts: "Test system prompt.",
+      version: "v9.0",
+    },
+    {
+      feature: "chat",
+      model: "qwen3-235b-a22b-instruct-2507-maas",
+      model_choice_id: "2",
+      model_details: {
+        model: "qwen3-235b-a22b-instruct-2507-maas",
+        ownerName: "Alibaba",
+        labelId: "allpurpose",
+        shortName: "Qwen 3 235B",
+        brandName: "Qwen",
+      },
+      service_type: "ai",
+      purpose: "chat",
+      parameters: {},
+      prompts: "Test system prompt.",
+      version: "v9.0",
+    },
+    {
+      feature: "chat",
+      model: "mistral-small-2603",
+      model_choice_id: "3",
+      model_details: {
+        model: "mistral-small-2603",
+        ownerName: "Mistral",
+        labelId: "personal",
+        shortName: "Mistral Small 4",
+        brandName: "Mistral",
+      },
+      service_type: "ai",
+      purpose: "chat",
+      parameters: {},
+      prompts: "Test system prompt.",
+      version: "v9.0",
     },
   ]);
 
@@ -1630,4 +1715,43 @@ async function withServer(serverOptions, task) {
     await SpecialPowers.popPrefEnv();
     await stopMockOpenAI(server);
   }
+}
+
+/**
+ * Waits for ai-window, then its shadowRoot, then the loaded #aichat-browser.
+ *
+ * @param {object} browser - The chrome browser element hosting ai-window
+ * @returns {Promise<object>} The aichat browser element
+ */
+async function getAichatBrowser(browser) {
+  const aiWindowEl = await TestUtils.waitForCondition(
+    () => browser.contentDocument?.querySelector("ai-window"),
+    "Wait for ai-window element to exist"
+  );
+
+  await TestUtils.waitForCondition(
+    () => aiWindowEl.shadowRoot,
+    "Wait for ai-window shadowRoot to be ready"
+  );
+
+  const aichatBrowser = await TestUtils.waitForCondition(
+    () => aiWindowEl.shadowRoot.querySelector("#aichat-browser"),
+    "Wait for aichat-browser element"
+  );
+
+  if (aichatBrowser.currentURI?.spec !== "about:aichatcontent") {
+    await BrowserTestUtils.browserLoaded(
+      aichatBrowser,
+      false,
+      "about:aichatcontent"
+    );
+  }
+
+  Assert.equal(
+    aichatBrowser.currentURI.spec,
+    "about:aichatcontent",
+    "aichat-browser should be loaded with about:aichatcontent"
+  );
+
+  return aichatBrowser;
 }

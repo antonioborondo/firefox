@@ -45,11 +45,6 @@ skip-if = [
 
 ["browser_privatebrowsing_about_default_promo.js"]
 
-["browser_privatebrowsing_about_focus_promo.js"]
-skip-if = [
-  "os == 'win' && standalone", # Bug 2028646
-]
-
 ["browser_privatebrowsing_about_nimbus_dismiss.js"]
 
 ["browser_privatebrowsing_about_nimbus_impressions.js"]
@@ -89,6 +84,8 @@ skip-if = [
 ["browser_privatebrowsing_favicon.js"]
 
 ["browser_privatebrowsing_history_shift_click.js"]
+
+["browser_privatebrowsing_indicator.js"]
 
 ["browser_privatebrowsing_last_private_browsing_context_exited.js"]
 

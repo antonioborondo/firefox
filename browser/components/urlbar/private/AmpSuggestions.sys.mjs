@@ -120,6 +120,9 @@ export class AmpSuggestions extends SuggestProvider {
       if (suggestion.custom_details?.amp) {
         let { amp } = suggestion.custom_details;
         normalized.suggestionId = amp.suggestion_id;
+        if (typeof amp.header_text == "string") {
+          normalized.fullKeyword = amp.header_text;
+        }
       }
 
       // Replace URL timestamp templates inline. This isn't necessary for Rust
@@ -250,11 +253,7 @@ export class AmpSuggestions extends SuggestProvider {
         break;
       }
       case "show_less_frequently": {
-        controller.view.acknowledgeFeedback(result);
-        this.incrementShowLessFrequentlyCount();
-        if (!this.canShowLessFrequently) {
-          controller.view.invalidateResultMenuCommands();
-        }
+        this.handleShowLessFrequently(controller, result);
         lazy.UrlbarPrefs.set("amp.minKeywordLength", searchString.length + 1);
         break;
       }
@@ -408,8 +407,10 @@ export class AmpSuggestions extends SuggestProvider {
       pingType: lazy.CONTEXTUAL_SERVICES_PING_TYPES.QS_IMPRESSION,
       isClicked:
         // `selType` == "quicksuggest" if the result itself was clicked. It will
-        // be a command name if a command was clicked, e.g., "dismiss".
-        result == details.result && details.selType == "quicksuggest",
+        // be a command name if a command was clicked, e.g., "dismiss". Match by
+        // id: on the message path the visible result and the picked result are
+        // reconstructed as distinct objects.
+        result.id == details.result?.id && details.selType == "quicksuggest",
       reportingUrl: result.payload.sponsoredImpressionUrl,
     });
   }

@@ -99,8 +99,13 @@
     <string name="preferences_sync_debug_oauth_token_scopes_title">Scopes (space-separated)</string>
     <string name="preferences_sync_debug_oauth_token_fetch_title">Fetch Token</string>
     <string name="preferences_sync_debug_oauth_token_result_title">Result</string>
+    <string name="preferences_sync_debug_pairing_category">Pairing (debug)</string>
+    <string name="preferences_sync_debug_pairing_url_title">Pairing URL (from QR)</string>
+    <string name="preferences_sync_debug_pairing_start_title">Begin pairing</string>
     <!-- Label for enabling Homepage as a New Tab -->
     <string name="preferences_debug_settings_homepage_as_new_tab" translatable="false">Enable Homepage as a New Tab</string>
+    <!-- Label for enabling the universal edge-to-edge wallpapers treatment on the homepage -->
+    <string name="preferences_debug_settings_universal_edge_to_edge_wallpapers" translatable="false">Enable universal edge-to-edge wallpapers</string>
     <!-- Label for enabling Firefox Labs -->
     <string name="preferences_debug_settings_firefox_labs" translatable="false">Enable Firefox Labs</string>
     <!-- Label for enabling top sites pager layout -->
@@ -137,8 +142,10 @@
     <string name="preferences_debug_settings_enable_doh_settings" translatable="false">Enable DNS over HTTPS settings</string>
     <!-- Label for enabling the persistent onboarding -->
     <string name="preferences_debug_settings_enable_persistent_onboarding" translatable="false">Show onboarding on each app cold open</string>
-    <!-- Label for enabling Homepage Sports Widget -->
-    <string name="preferences_debug_settings_homepage_sports_widget" translatable="false">Enable Homepage Sports Widget</string>
+    <!-- Label for enabling Homepage Customization -->
+    <string name="preferences_debug_settings_homepage_customization" translatable="false">Enable Homepage Customization</string>
+    <!-- Label for enabling trending and recent searches on the Homepage Search -->
+    <string name="preferences_debug_settings_homepage_trending_recent_search" translatable="false">Enable Trending and Recent Search on Homepage</string>
 
     <!-- Search Optimization Secret Settings -->
     <string name="preferences_debug_settings_search_optimization" translatable="false">Search Optimization Feature</string>
@@ -177,7 +184,7 @@
     <string name="preferences_terms_of_use_debug_timer" translatable="false">30s ToU timer enabled</string>
     <string name="preferences_terms_of_use_latest_update_date" translatable="false">Set latest ToU update date to now</string>
 
-  <!-- Label for enabling IPProtection through secret settings -->
+    <!-- Label for enabling IPProtection through secret settings -->
     <string name="preferences_debug_settings_ip_protection" translatable="false">Enable IP Protection UI</string>
 
     <!-- Label for enabling LNA blocking -->
@@ -238,15 +245,6 @@
     <string name="profiler_uploaded_url_to_clipboard">URL copied to clipboard successfully</string>
     <string name="profiler_service_notification_channel_name" translatable="false">App Profiling Status</string>
     <string name="profiler_service_description" translatable="false">App Profiling Status</string>
-
-    <!-- Debug drawer Homepage Sports Widget tool -->
-    <string name="debug_drawer_sports_widget_tool_title">Homepage Sports Widget Tool</string>
-    <string name="debug_drawer_sports_widget_tool_world_cup_started">World Cup has started</string>
-    <string name="debug_drawer_sports_widget_tool_one_week_to_world_cup">One week to World Cup</string>
-    <string name="debug_drawer_sports_widget_tool_skipped_follow_team">Skip follow your team</string>
-    <string name="debug_drawer_sports_widget_tool_use_mock_server">Use mock World Cup server</string>
-    <string name="debug_drawer_sports_widget_tool_mock_server_session">Mock server session</string>
-    <string name="debug_drawer_sports_widget_tool_apply_session">Apply</string>
 
     <!-- Debug drawer Distribution tools -->
     <string name="debug_drawer_distribution_tools_title">Distribution Tools</string>

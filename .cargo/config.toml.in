@@ -20,9 +20,9 @@ git = "https://github.com/franziskuskiefer/cose-rust"
 rev = "43c22248d136c8b38fe42ea709d08da6355cf04b"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/gfx-rs/wgpu?rev=93e00976015c937fc86f02bd9efcf343c6ce5e5d"]
+[source."git+https://github.com/gfx-rs/wgpu?rev=f680a2c242ce109d632b1154d72e0e7836e31c67"]
 git = "https://github.com/gfx-rs/wgpu"
-rev = "93e00976015c937fc86f02bd9efcf343c6ce5e5d"
+rev = "f680a2c242ce109d632b1154d72e0e7836e31c67"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/glandium/allocator-api2?rev=ad5f3d56a5a4519eff52af4ff85293431466ef5c"]
@@ -120,9 +120,9 @@ git = "https://github.com/mozilla/mp4parse-rust"
 rev = "b693c7e4a91d1d5a391c0404d18b6fc94714894e"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/mozilla/neqo?tag=v0.29.0"]
+[source."git+https://github.com/mozilla/neqo?tag=v0.30.1"]
 git = "https://github.com/mozilla/neqo"
-tag = "v0.29.0"
+tag = "v0.30.1"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/mozilla/nss-rs"]
