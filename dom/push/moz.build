@@ -26,6 +26,14 @@ if CONFIG["MOZ_BUILD_APP"] != "mobile/android":
         "PushServiceWebSocket.sys.mjs",
     ]
 
+    EXTRA_JS_MODULES += [
+        "NotificationsTaskScheduler.sys.mjs",
+    ]
+
+    EXTRA_JS_MODULES.backgroundtasks += [
+        "BackgroundTask_notifications.sys.mjs",
+    ]
+
 XPCOM_MANIFESTS += [
     "components.conf",
 ]

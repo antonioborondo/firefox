@@ -1254,6 +1254,17 @@ BrowserGlue.prototype = {
         },
       },
 
+      {
+        name: "NotificationsTaskScheduler",
+        condition: AppConstants.platform == "win",
+        task: async () => {
+          let { NotificationsTaskScheduler } = ChromeUtils.importESModule(
+            "resource://gre/modules/NotificationsTaskScheduler.sys.mjs"
+          );
+          NotificationsTaskScheduler.maybeScheduleNotificationsTask();
+        },
+      },
+
       // Login detection service is used in fission to identify high value sites.
       {
         name: "LoginDetection.init",
