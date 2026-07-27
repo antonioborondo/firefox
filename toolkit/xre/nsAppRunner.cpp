@@ -3190,6 +3190,18 @@ static nsresult LockProfile(nsINativeAppSupport* aNative, nsIFile* aRootDir,
 
   static const int kLockRetrySeconds = 5;
   static const int kLockRetrySleepMS = 100;
+  // A toast-click relaunch (--notification-windowsTag) can race the FIDEDI-1860
+  // notifications background task, which briefly holds the profile lock while it
+  // delivers queued push. Retry longer in that case so the click opens the
+  // browser once the task exits, rather than showing the "profile in use"
+  // dialog.
+  static const int kNotificationLockRetrySeconds{10};
+
+  int lockRetrySeconds{kLockRetrySeconds};
+  if (CheckArg("notification-windowsTag", nullptr, CheckArgFlag::None) ==
+      ARG_FOUND) {
+    lockRetrySeconds = kNotificationLockRetrySeconds;
+  }
 
   nsresult rv;
   nsCOMPtr<nsIProfileUnlocker> unlocker;
@@ -3207,7 +3219,7 @@ static nsresult LockProfile(nsINativeAppSupport* aNative, nsIFile* aRootDir,
     }
     PR_Sleep(kLockRetrySleepMS);
   } while (TimeStamp::Now() - start <
-           TimeDuration::FromSeconds(kLockRetrySeconds));
+           TimeDuration::FromSeconds(lockRetrySeconds));
 
   return ProfileLockedDialog(aRootDir, aLocalDir, unlocker, aNative, aResult);
 }
@@ -6254,7 +6266,13 @@ nsresult XREMain::XRE_mainRun() {
       // if we have X remote support, start listening for requests on the
       // proxy window.
       if (gRemoteService) {
-        gRemoteService->StartupServer();
+        // A headless background task must not act as the remote server for the
+        // profile it opened; otherwise a toast-click relaunch is remoted into
+        // this window-less process instead of opening a browser. See
+        // FIDEDI-1860.
+        if (!BackgroundTasks::IsBackgroundTaskMode()) {
+          gRemoteService->StartupServer();
+        }
         gStartupLock = nullptr;
       }
 #endif
