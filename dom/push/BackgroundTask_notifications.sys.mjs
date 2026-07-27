@@ -5,95 +5,57 @@
 
 // firefox.exe --backgroundtask notifications --profile <path>
 //
-// FIDEDI-1860 prototype, phase 2: start the push service on the current profile,
-// receive the web push messages that were queued while Firefox was closed (each
-// message's service worker shows a toast), then exit as soon as the backlog is
-// delivered instead of waiting a fixed time. Exiting promptly releases the
-// profile lock, shrinking the window in which a toast click cannot relaunch
-// Firefox. Phase 1 binds us to the real profile via --profile.
+// FIDEDI-1860 prototype: connect the push service on the current profile, wait
+// for a web push queued while Firefox was closed (its service worker shows a
+// toast), then exit so the profile lock is released quickly and a toast click
+// can open Firefox.
 
 import { EXIT_CODE } from "resource://gre/modules/BackgroundTasksManager.sys.mjs";
 import { clearTimeout, setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
-// Fired for every push message delivered to this profile.
-const OBSERVER_TOPIC_PUSH = "push-message";
-
-// Wait this long for the WebSocket to connect and the server to flush queued
-// messages before giving up when nothing arrives.
-const NO_MESSAGE_MS = 10000;
-// After the last message, stay alive past the push quota timer so the service
-// worker can render the toast and delivery can settle, then exit.
-const IDLE_GRACE_MS = 2000;
-// Absolute ceiling on how long we stay alive (and hold the profile lock).
-const MAX_ALIVE_MS = 30000;
+// How long to wait for a push (socket connect + server flush) before giving up.
+const WAIT_FOR_PUSH_MS = 10000;
+// After the last push, wait this long before exiting -- long enough for its
+// service worker to render the toast and for any further queued push to arrive.
+const RENDER_GRACE_MS = 500;
 
 export async function runBackgroundTask() {
-  let profileDir = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
-  console.error(`notifications: running on profile ${profileDir}`);
-
-  // Background tasks default push/notification permissions to memory-only; read
-  // them from disk so the service worker is allowed to show the notification.
-  Services.prefs.setBoolPref("permissions.memory_only", false);
-
-  let quotaDelayMs = Services.prefs.getIntPref(
-    "dom.push.quotaUpdateDelay",
-    3000
+  console.error(
+    `notifications: profile ${Services.dirsvc.get("ProfD", Ci.nsIFile).path}`
   );
 
-  let resolveDone;
-  let done = new Promise(resolve => {
-    resolveDone = resolve;
-  });
-
-  let idleTimer = null;
-  let hardCap = setTimeout(() => resolveDone("max"), MAX_ALIVE_MS);
-
-  let armIdle = ms => {
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-    idleTimer = setTimeout(() => resolveDone("idle"), ms);
-  };
-  // Floor: wait for the connection and server flush before the first message.
-  armIdle(NO_MESSAGE_MS);
-
-  let count = 0;
-  let observer = (subject, topic, data) => {
-    count++;
-    console.error(`notifications: received push #${count} for scope ${data}`);
-    // A message arrived; stay alive past the quota timer, then exit.
-    armIdle(quotaDelayMs + IDLE_GRACE_MS);
-  };
-  Services.obs.addObserver(observer, OBSERVER_TOPIC_PUSH);
+  // Background tasks default push/notification permissions to memory-only; read
+  // them from disk so the service worker may show the notification.
+  Services.prefs.setBoolPref("permissions.memory_only", false);
 
   let { PushService } = ChromeUtils.importESModule(
     "resource://gre/modules/PushService.sys.mjs"
   );
 
-  try {
-    // Reconnects the WebSocket; the autopush server flushes queued messages.
-    PushService.init();
-    let reason = await done;
-    console.error(
-      `notifications: draining done (${reason}), ${count} message(s)`
-    );
-  } catch (e) {
-    console.error(`notifications: failed to run push service: ${e}`);
-    return EXIT_CODE.EXCEPTION;
-  } finally {
-    Services.obs.removeObserver(observer, OBSERVER_TOPIC_PUSH);
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-    clearTimeout(hardCap);
-    // Cleanly close the WebSocket so the queued ack reaches the server and it
-    // does not re-deliver on the next run.
-    try {
-      await PushService.uninit();
-    } catch (e) {
-      console.error(`notifications: uninit failed: ${e}`);
-    }
-  }
+  let finish;
+  let done = new Promise(resolve => {
+    finish = resolve;
+  });
+
+  // Give up if no push arrives; once one does, exit after its toast renders.
+  let timer = setTimeout(finish, WAIT_FOR_PUSH_MS);
+  let observer = {
+    observe(subject, topic, scope) {
+      console.error(`notifications: received push for ${scope}`);
+      clearTimeout(timer);
+      timer = setTimeout(finish, RENDER_GRACE_MS);
+    },
+  };
+  Services.obs.addObserver(observer, "push-message");
+
+  // Connecting flushes any push queued while we were offline.
+  PushService.init();
+  await done;
+
+  clearTimeout(timer);
+  Services.obs.removeObserver(observer, "push-message");
+  // Clean close so the queued ack reaches the server (no re-delivery next run).
+  await PushService.uninit();
 
   return EXIT_CODE.SUCCESS;
 }
