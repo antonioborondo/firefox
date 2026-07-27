@@ -36,6 +36,13 @@ export var NotificationsTaskScheduler = {
 
   _taskDefinitionXML() {
     let exe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
+    // Bind the task to the profile that is registering it (the current one).
+    // "--profile" is honored before the background-task profile logic, so the
+    // task runs against the real profile instead of a throwaway one. It can
+    // only take the profile lock when Firefox is closed, which is exactly when
+    // we want it to run.
+    let profileDir = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
+    let args = `--backgroundtask notifications --profile "${profileDir}"`;
     // The first run starts one interval from now, then repeats indefinitely.
     let start = new Date(Date.now() + 60 * 1000).toISOString();
 
@@ -55,7 +62,7 @@ export var NotificationsTaskScheduler = {
   <Actions>
     <Exec>
       <Command>${xmlEscape(exe)}</Command>
-      <Arguments>--backgroundtask notifications</Arguments>
+      <Arguments>${xmlEscape(args)}</Arguments>
     </Exec>
   </Actions>
   <Settings>
