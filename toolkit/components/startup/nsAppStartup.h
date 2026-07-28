@@ -61,6 +61,10 @@ class nsAppStartup final : public nsIAppStartup,
   // If true, allow the process to live on after the last window is closed
   bool mAllowWindowless;
 
+  // If true, we hold a last window closing survival area on behalf of the
+  // hidden window. Used to keep the enter/exit calls balanced
+  bool mHiddenWindowKeepsProcessAlive{false};
+
   // Interaction with OS-provided profiling probes
   typedef mozilla::probes::ProbeManager ProbeManager;
   typedef mozilla::probes::Probe Probe;

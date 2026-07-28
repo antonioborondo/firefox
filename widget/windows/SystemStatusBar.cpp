@@ -225,8 +225,9 @@ LRESULT StatusBarEntry::OnMessage(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
     POINT nativePoint = {devPoint.x, devPoint.y};
     MONITORINFO monitorInfo{};
     monitorInfo.cbSize = sizeof(monitorInfo);
-    if (::GetMonitorInfo(::MonitorFromPoint(nativePoint, MONITOR_DEFAULTTONEAREST),
-                         &monitorInfo)) {
+    if (::GetMonitorInfo(
+            ::MonitorFromPoint(nativePoint, MONITOR_DEFAULTTONEAREST),
+            &monitorInfo)) {
       const int32_t workLeft = static_cast<int32_t>(monitorInfo.rcWork.left);
       const int32_t workTop = static_cast<int32_t>(monitorInfo.rcWork.top);
       const int32_t workRight =

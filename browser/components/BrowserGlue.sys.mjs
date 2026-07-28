@@ -219,14 +219,14 @@ BrowserGlue.prototype = {
         this._onQuitApplicationGranted();
         break;
       case "browser-lastwindow-close-requested":
-        if (OBSERVE_LASTWINDOW_CLOSE_TOPICS) {
+        if (lazy.BrowserWindowTracker.quitsWithLastWindow) {
           // The application is not actually quitting, but the last full browser
           // window is about to be closed.
           this._onQuitRequest(subject, "lastwindow");
         }
         break;
       case "browser-lastwindow-close-granted":
-        if (OBSERVE_LASTWINDOW_CLOSE_TOPICS) {
+        if (lazy.BrowserWindowTracker.quitsWithLastWindow) {
           this._setPrefToSaveSession();
         }
         break;

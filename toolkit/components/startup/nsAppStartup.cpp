@@ -267,7 +267,24 @@ nsAppStartup::CreateHiddenWindow() {
       do_GetService(NS_APPSHELLSERVICE_CONTRACTID));
   NS_ENSURE_TRUE(appShellService, NS_ERROR_FAILURE);
 
-  return appShellService->CreateHiddenWindow();
+  nsresult rv = appShellService->CreateHiddenWindow();
+  NS_ENSURE_SUCCESS(rv, rv);
+
+#  if defined(XP_WIN)
+  // The hidden window hosts the notification area icon, which is the only way
+  // back into the browser once every window is gone. Keep the process alive
+  // for as long as that window exists, the way macOS always does. Note that
+  // CreateHiddenWindow reports success even when it creates nothing, so ask
+  // whether the window is really there
+  bool hasHiddenWindow{false};
+  appShellService->GetHasHiddenWindow(&hasHiddenWindow);
+  if (hasHiddenWindow && !mHiddenWindowKeepsProcessAlive) {
+    mHiddenWindowKeepsProcessAlive = true;
+    EnterLastWindowClosingSurvivalArea();
+  }
+#  endif
+
+  return NS_OK;
 #endif
 }
 
@@ -280,7 +297,18 @@ nsAppStartup::DestroyHiddenWindow() {
       do_GetService(NS_APPSHELLSERVICE_CONTRACTID));
   NS_ENSURE_TRUE(appShellService, NS_ERROR_FAILURE);
 
-  return appShellService->DestroyHiddenWindow();
+  nsresult rv = appShellService->DestroyHiddenWindow();
+  NS_ENSURE_SUCCESS(rv, rv);
+
+#  if defined(XP_WIN)
+  if (mHiddenWindowKeepsProcessAlive) {
+    mHiddenWindowKeepsProcessAlive = false;
+    // This quits the application if no window is left
+    ExitLastWindowClosingSurvivalArea();
+  }
+#  endif
+
+  return NS_OK;
 #endif
 }
 

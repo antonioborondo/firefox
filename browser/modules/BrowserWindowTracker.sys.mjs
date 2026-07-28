@@ -31,6 +31,13 @@ XPCOMUtils.defineLazyPreferenceGetter(
   "widget.prefer_windows_on_current_virtual_desktop"
 );
 
+XPCOMUtils.defineLazyPreferenceGetter(
+  lazy,
+  "gBackgroundModeEnabled",
+  "browser.backgroundMode.enabled",
+  false
+);
+
 // Constants
 const TAB_EVENTS = ["TabBrowserInserted", "TabSelect"];
 const WINDOW_EVENTS = ["activate", "unload"];
@@ -442,6 +449,16 @@ export const BrowserWindowTracker = {
    */
   get windowCount() {
     return _trackedWindows.length;
+  },
+
+  /**
+   * Whether closing the last browser window quits the application. macOS has
+   * the concept of zero-window sessions, and so does background mode, where
+   * the notification area icon keeps the browser reachable with no window
+   * open.
+   */
+  get quitsWithLastWindow() {
+    return AppConstants.platform != "macosx" && !lazy.gBackgroundModeEnabled;
   },
 
   get orderedWindows() {

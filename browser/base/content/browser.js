@@ -3903,16 +3903,17 @@ function WindowIsClosing(event) {
   // multiple tabs" warning, don't also show a lastWindowClose message right
   // after it.
   //
-  // Closing the last window on Windows/Linux is treated like quitting and the
-  // warning for that case comes from BrowserGlue's own dialog (via
+  // Closing the last window is usually treated like quitting and the warning
+  // for that case comes from BrowserGlue's own dialog (via
   // browser-lastwindow-close-requested), whose tab count excludes pinned
-  // tabs. Closing the last window on macOS (which doesn't quit) instead goes
-  // through gBrowser.warnAboutClosingTabs(), whose tab count includes pinned
-  // tabs. Mirror whichever one actually applies.
-  let isLastWindowNonMac = isLastWindow && AppConstants.platform != "macosx";
+  // tabs. When it does not quit, it instead goes through
+  // gBrowser.warnAboutClosingTabs(), whose tab count includes pinned tabs.
+  // Mirror whichever one actually applies.
+  let isLastWindowQuitting =
+    isLastWindow && BrowserWindowTracker.quitsWithLastWindow;
   let shouldWarnForTabs =
     Services.prefs.getBoolPref("browser.tabs.warnOnClose") &&
-    (isLastWindowNonMac
+    (isLastWindowQuitting
       ? gBrowser.visibleTabs.length - gBrowser.pinnedTabCount >= 2
       : gBrowser.openTabs.length > 1);
 
@@ -4047,11 +4048,11 @@ function warnAboutClosingWindow() {
 
   os.notifyObservers(null, "browser-lastwindow-close-granted");
 
-  // OS X doesn't quit the application when the last window is closed, but keeps
-  // the session alive. Hence don't prompt users to save tabs, but warn about
+  // When the application doesn't quit with the last window it keeps the
+  // session alive. Hence don't prompt users to save tabs, but warn about
   // closing multiple tabs.
   return (
-    AppConstants.platform != "macosx" ||
+    BrowserWindowTracker.quitsWithLastWindow ||
     isPBWindow ||
     gBrowser.warnAboutClosingTabs(
       gBrowser.openTabs.length,
