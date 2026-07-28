@@ -1300,7 +1300,7 @@ void AppWindow::SetSpecifiedSize(int32_t aSpecWidth, int32_t aSpecHeight) {
 bool AppWindow::UpdateWindowStateFromMiscXULAttributes() {
   /* There are no misc attributes of interest to the hidden window.
      It's especially important not to try to validate that window's
-     size or position, because some platforms (Mac OS X) need to
+     size or position, because some platforms (Windows) need to
      make it visible and offscreen. */
   if (mIsHiddenWindow) {
     return false;

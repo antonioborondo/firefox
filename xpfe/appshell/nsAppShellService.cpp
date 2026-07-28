@@ -109,6 +109,9 @@ nsAppShellService::CreateHiddenWindow() {
   // JustCreateTopWindow), and alert=yes is what maps it to WS_EX_TOOLWINDOW, so
   // that it takes no taskbar button and no Alt+Tab entry
   chromeMask = nsIWebBrowserChrome::CHROME_ALERT;
+  // Unlike the macOS one this window is shown, so keep it as small as we can
+  // to minimize what it has to paint
+  initialHeight = initialWidth = 1;
 #  endif
 
   nsAutoCString prefVal;
@@ -127,12 +130,22 @@ nsAppShellService::CreateHiddenWindow() {
                            initialHeight, true, getter_AddRefs(newWindow));
   NS_ENSURE_SUCCESS(rv, rv);
 
+#  if defined(XP_WIN)
+  // The notification area icon this window hosts opens a Gecko popup, which
+  // needs both an active browsing context and a window that has been shown, so
+  // this one is not deactivated the way the macOS hidden window is. Park it
+  // offscreen so that it is never seen: alert=yes makes it topmost, so it would
+  // otherwise float above every other window
+  newWindow->SetPositionDesktopPix(-32000, -32000);
+  newWindow->SetVisibility(true);
+#  else
   nsCOMPtr<nsIDocShell> docShell;
   newWindow->GetDocShell(getter_AddRefs(docShell));
   if (docShell) {
     (void)docShell->GetBrowsingContext()->SetExplicitActive(
         dom::ExplicitActiveStatus::Inactive);
   }
+#  endif
 
   mHiddenWindow.swap(newWindow);
 #endif
@@ -491,9 +504,9 @@ nsresult nsAppShellService::JustCreateTopWindow(
   widget::InitData widgetInitData;
   if (aIsHiddenWindow) {
 #ifdef XP_WIN
-    // nsWindow does not support WindowType::Invisible. The hidden window is
-    // never shown, and CreateHiddenWindow passes alert=yes so that this dialog
-    // gets WS_EX_TOOLWINDOW
+    // nsWindow does not support WindowType::Invisible, so the hidden window is
+    // a dialog. CreateHiddenWindow passes alert=yes so that it gets
+    // WS_EX_TOOLWINDOW, and shows it offscreen
     widgetInitData.mWindowType = widget::WindowType::Dialog;
 #else
     widgetInitData.mWindowType = widget::WindowType::Invisible;
