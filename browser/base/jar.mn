@@ -92,6 +92,7 @@ browser.jar:
 #endif
 #ifdef XP_WIN
         content/browser/hiddenWindowWin.xhtml         (content/hiddenWindowWin.xhtml)
+        content/browser/hiddenWindowWin.js            (content/hiddenWindowWin.js)
 #endif
         content/browser/webrtcIndicator.xhtml         (content/webrtcIndicator.xhtml)
         content/browser/webrtcIndicator.js            (content/webrtcIndicator.js)

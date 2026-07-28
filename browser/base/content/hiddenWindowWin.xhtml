@@ -5,6 +5,30 @@
 
 <?csp default-src chrome:; ?>
 
+<?xml-stylesheet href="chrome://global/skin/global.css" type="text/css"?>
+
 <window id="main-window"
-        xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
+        xmlns:html="http://www.w3.org/1999/xhtml"
+        xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        data-l10n-sync="true">
+  <linkset>
+    <html:link rel="localization" href="branding/brand.ftl"/>
+    <html:link rel="localization" href="browser/backgroundMode.ftl"/>
+  </linkset>
+
+  <script src="chrome://global/content/globalOverlay.js"/>
+  <script src="chrome://browser/content/hiddenWindowWin.js"/>
+
+  <menu id="background-mode-system-tray"
+        class="menu-iconic"
+        image="chrome://branding/content/icon32.png, chrome://branding/content/icon64.png 2x"
+        data-l10n-id="background-mode-system-tray">
+    <menupopup>
+      <menuitem id="background-mode-system-tray-new-window"
+                data-l10n-id="background-mode-system-tray-new-window"/>
+      <menuseparator/>
+      <menuitem id="background-mode-system-tray-quit"
+                data-l10n-id="background-mode-system-tray-quit"/>
+    </menupopup>
+  </menu>
 </window>
