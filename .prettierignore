@@ -65,6 +65,7 @@ browser/base/content/aboutDialog.xhtml
 browser/base/content/browser.xhtml
 browser/base/content/default-bookmarks.html
 browser/base/content/hiddenWindowMac.xhtml
+browser/base/content/hiddenWindowWin.xhtml
 browser/base/content/macWindow.inc.xhtml
 browser/base/content/main-popupset.inc.xhtml
 browser/base/content/pageinfo/pageInfo.xhtml

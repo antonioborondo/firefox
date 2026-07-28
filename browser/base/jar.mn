@@ -90,6 +90,9 @@ browser.jar:
 *       content/browser/hiddenWindowMac.xhtml         (content/hiddenWindowMac.xhtml)
         content/browser/nonbrowser-mac.js             (content/nonbrowser-mac.js)
 #endif
+#ifdef XP_WIN
+        content/browser/hiddenWindowWin.xhtml         (content/hiddenWindowWin.xhtml)
+#endif
         content/browser/webrtcIndicator.xhtml         (content/webrtcIndicator.xhtml)
         content/browser/webrtcIndicator.js            (content/webrtcIndicator.js)
 # the following files are browser-specific overrides

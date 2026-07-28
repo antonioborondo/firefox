@@ -79,7 +79,7 @@ nsAppShellService::SetScreenId(uint32_t aScreenId) {
 
 NS_IMETHODIMP
 nsAppShellService::CreateHiddenWindow() {
-#if defined(XP_MACOSX)
+#if defined(XP_MACOSX) || defined(XP_WIN)
   if (!XRE_IsParentProcess()) {
     return NS_ERROR_NOT_IMPLEMENTED;
   }
@@ -104,6 +104,13 @@ nsAppShellService::CreateHiddenWindow() {
   int32_t initialHeight = 100, initialWidth = 100;
 
   uint32_t chromeMask = 0;
+#  if defined(XP_WIN)
+  // The Windows hidden window is a dialog rather than an invisible window (see
+  // JustCreateTopWindow), and alert=yes is what maps it to WS_EX_TOOLWINDOW, so
+  // that it takes no taskbar button and no Alt+Tab entry
+  chromeMask = nsIWebBrowserChrome::CHROME_ALERT;
+#  endif
+
   nsAutoCString prefVal;
   rv = Preferences::GetCString("browser.hiddenWindowChromeURL", prefVal);
   if (NS_FAILED(rv)) {
@@ -483,7 +490,14 @@ nsresult nsAppShellService::JustCreateTopWindow(
 
   widget::InitData widgetInitData;
   if (aIsHiddenWindow) {
+#ifdef XP_WIN
+    // nsWindow does not support WindowType::Invisible. The hidden window is
+    // never shown, and CreateHiddenWindow passes alert=yes so that this dialog
+    // gets WS_EX_TOOLWINDOW
+    widgetInitData.mWindowType = widget::WindowType::Dialog;
+#else
     widgetInitData.mWindowType = widget::WindowType::Invisible;
+#endif
   } else {
     widgetInitData.mWindowType =
         aChromeMask & nsIWebBrowserChrome::CHROME_OPENAS_DIALOG
