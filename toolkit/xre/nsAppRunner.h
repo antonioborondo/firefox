@@ -152,6 +152,9 @@ BOOL WinLaunchChild(const wchar_t* exePath, int argc, wchar_t** argv,
 #  if defined(MOZ_LAUNCHER_PROCESS)
 #    define PREF_WIN_LAUNCHER_PROCESS_ENABLED "browser.launcherProcess.enabled"
 #  endif  // defined(MOZ_LAUNCHER_PROCESS)
+
+#  define PREF_BROWSER_BACKGROUND_MODE "browser.backgroundMode.enabled"
+
 #endif
 
 namespace mozilla {

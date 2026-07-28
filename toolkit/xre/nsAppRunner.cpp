@@ -2342,6 +2342,25 @@ static void RegisterApplicationRestartChanged(const char* aPref, void* aData) {
   }
 }
 
+static void BrowserBackgroundModeChanged(const char* aPref, void* aData) {
+#  ifdef MOZ_BACKGROUNDTASKS
+  if (BackgroundTasks::IsBackgroundTaskMode()) {
+    return;
+  }
+#  endif
+
+  nsCOMPtr<nsIAppStartup> appStartup(components::AppStartup::Service());
+  if (!appStartup) {
+    return;
+  }
+
+  if (Preferences::GetBool(PREF_BROWSER_BACKGROUND_MODE, false)) {
+    (void)appStartup->CreateHiddenWindow();
+  } else {
+    (void)appStartup->DestroyHiddenWindow();
+  }
+}
+
 static void OnAlteredPrefetchPrefChanged(const char* aPref, void* aData) {
   int32_t prefVal = Preferences::GetInt(PREF_WIN_ALTERED_DLL_PREFETCH, 0);
 
@@ -6157,6 +6176,10 @@ nsresult XREMain::XRE_mainRun() {
       Preferences::RegisterCallbackAndCall(
           RegisterApplicationRestartChanged,
           PREF_WIN_REGISTER_APPLICATION_RESTART);
+
+      Preferences::RegisterCallbackAndCall(BrowserBackgroundModeChanged,
+                                           PREF_BROWSER_BACKGROUND_MODE);
+
       SetupAlteredPrefetchPref();
 #  if defined(MOZ_LAUNCHER_PROCESS)
       SetupLauncherProcessPref();

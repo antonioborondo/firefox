@@ -23,6 +23,7 @@
 #endif
 #ifdef XP_WIN
   pref("browser.hiddenWindowChromeURL", "chrome://browser/content/hiddenWindowWin.xhtml");
+  pref("browser.backgroundMode.enabled", false);
 #endif
 
 // Set add-ons abuse report related prefs specific to Firefox Desktop.
