@@ -6,6 +6,8 @@
 #ifndef widget_windows_WindowsAppRuntime_h
 #define widget_windows_WindowsAppRuntime_h
 
+#include <windows.h>
+
 #include <cstdint>
 
 namespace mozilla::widget {
@@ -38,6 +40,12 @@ AppRuntimeJoin EnsureWindowsAppRuntimePackageGraph();
 // Whether the Windows App SDK reports that WNS push notifications are usable
 // in this process. Implies EnsureWindowsAppRuntimePackageGraph()
 bool IsWnsPushSupported();
+
+// Activation factory for a Windows App SDK runtime class, joining the package
+// graph first. Fails without touching aFactory when the App Runtime is not
+// available. Must be called on a thread in the multithreaded apartment
+HRESULT GetAppRuntimeActivationFactory(const wchar_t* aClassName, REFIID aIid,
+                                       void** aFactory);
 
 #ifdef ENABLE_TESTS
 // Forgets the cached outcome so the next call re-evaluates. Only useful for

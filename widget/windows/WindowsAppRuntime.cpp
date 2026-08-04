@@ -5,6 +5,8 @@
 
 #include "WindowsAppRuntime.h"
 
+#include "WindowsPushNotificationsAbi.h"
+
 // clang-format off
 // windows.h must come first: the headers below depend on its basic types
 #include <windows.h>
@@ -32,9 +34,6 @@ namespace {
 // is the redistributable a user has installed, not the loose DLLs we ship
 constexpr const wchar_t* kAppRuntimeFamilyName{
     L"Microsoft.WindowsAppRuntime.2_8wekyb3d8bbwe"};
-
-constexpr const wchar_t* kAppRuntimePushManagerClass{
-    L"Microsoft.Windows.PushNotifications.PushNotificationManager"};
 
 // Values from the Dynamic Dependency API. These are inbox on Windows 11 but
 // absent on older builds, so we resolve the entry points at runtime rather
@@ -66,18 +65,6 @@ using AddPackageDependencyFn = HRESULT(WINAPI*)(PCWSTR, int32_t, uint32_t,
                                                 void**, PWSTR*);
 using AppRuntimeGetActivationFactoryFn = HRESULT(WINAPI*)(HSTRING,
                                                           IActivationFactory**);
-
-// Microsoft.Windows.PushNotifications.IPushNotificationManagerStatics.
-// Hand-declared rather than generated, matching how WindowsUIUtils.cpp binds
-// Microsoft.UI.Windowing: the App SDK ships only .winmd metadata, and the
-// generated C++/WinRT projection requires exceptions, which we do not build
-// with
-MIDL_INTERFACE("71329470-1b55-58dc-a00c-68c26f2d8bd9")
-IPushNotificationManagerStatics : public IInspectable {
- public:
-  virtual HRESULT STDMETHODCALLTYPE IsSupported(boolean * aResult) = 0;
-  virtual HRESULT STDMETHODCALLTYPE get_Default(IInspectable * *aValue) = 0;
-};
 
 StaticMutex sAppRuntimeMutex;
 Maybe<AppRuntimeJoin> sAppRuntimeJoin MOZ_GUARDED_BY(sAppRuntimeMutex);
@@ -195,14 +182,15 @@ void ResetWindowsAppRuntimeCacheForTesting() {
 }
 #endif
 
-bool IsWnsPushSupported() {
+HRESULT GetAppRuntimeActivationFactory(const wchar_t* aClassName, REFIID aIid,
+                                       void** aFactory) {
   if (EnsureWindowsAppRuntimePackageGraph() != AppRuntimeJoin::Ok) {
-    return false;
+    return E_NOT_VALID_STATE;
   }
 
   HMODULE runtime{::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll")};
   if (!runtime) {
-    return false;
+    return E_NOT_VALID_STATE;
   }
 
   auto getActivationFactory{reinterpret_cast<AppRuntimeGetActivationFactoryFn>(
@@ -210,36 +198,35 @@ bool IsWnsPushSupported() {
   if (!getActivationFactory) {
     MOZ_LOG(gWindowsLog, LogLevel::Error,
             ("WindowsAppRuntime: no DllGetActivationFactory export"));
-    return false;
+    return E_NOTIMPL;
   }
 
   HSTRING className{nullptr};
   HSTRING_HEADER classNameHeader;
-  HRESULT hr{::WindowsCreateStringReference(
-      kAppRuntimePushManagerClass, ::wcslen(kAppRuntimePushManagerClass),
-      &classNameHeader, &className)};
+  HRESULT hr{::WindowsCreateStringReference(aClassName, ::wcslen(aClassName),
+                                            &classNameHeader, &className)};
   if (FAILED(hr)) {
-    return false;
+    return hr;
   }
 
   RefPtr<IActivationFactory> factory;
   hr = getActivationFactory(className, getter_AddRefs(factory));
   if (FAILED(hr) || !factory) {
     MOZ_LOG(gWindowsLog, LogLevel::Warning,
-            ("WindowsAppRuntime: could not activate PushNotificationManager, "
-             "hr=0x%08lX",
+            ("WindowsAppRuntime: could not activate %S, hr=0x%08lX", aClassName,
              hr));
-    return false;
+    return FAILED(hr) ? hr : E_NOINTERFACE;
   }
 
+  return factory->QueryInterface(aIid, aFactory);
+}
+
+bool IsWnsPushSupported() {
   RefPtr<IPushNotificationManagerStatics> statics;
-  hr = factory->QueryInterface(__uuidof(IPushNotificationManagerStatics),
-                               getter_AddRefs(statics));
+  HRESULT hr{GetAppRuntimeActivationFactory(
+      kPushNotificationManagerClass, __uuidof(IPushNotificationManagerStatics),
+      getter_AddRefs(statics))};
   if (FAILED(hr) || !statics) {
-    MOZ_LOG(gWindowsLog, LogLevel::Warning,
-            ("WindowsAppRuntime: no IPushNotificationManagerStatics, "
-             "hr=0x%08lX",
-             hr));
     return false;
   }
 

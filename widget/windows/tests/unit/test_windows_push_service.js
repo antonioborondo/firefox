@@ -49,3 +49,38 @@ add_task(function test_enabled_answers_consistently() {
   );
   Assert.equal(service.isSupported, first, "and the same one on re-query");
 });
+
+add_task(async function test_activator_rejects_when_disabled() {
+  Services.prefs.setBoolPref(PREF, false);
+  registerCleanupFunction(() => Services.prefs.clearUserPref(PREF));
+
+  await Assert.rejects(
+    getService().registerActivator(),
+    /NS_ERROR_NOT_AVAILABLE/,
+    "registerActivator rejects rather than silently doing nothing"
+  );
+  await Assert.rejects(
+    getService().unregisterActivator(),
+    /NS_ERROR_NOT_AVAILABLE/,
+    "and so does unregisterActivator"
+  );
+});
+
+// Registering makes Windows launch this binary for pushes, so leave nothing
+// behind: unregister whatever we managed to register.
+add_task(async function test_activator_round_trip() {
+  Services.prefs.setBoolPref(PREF, true);
+  registerCleanupFunction(() => Services.prefs.clearUserPref(PREF));
+
+  const service = getService();
+  if (!service.isSupported) {
+    info("no Windows App Runtime on this machine, skipping the round trip");
+    return;
+  }
+
+  await service.registerActivator();
+  Assert.ok(true, "registerActivator resolved");
+
+  await service.unregisterActivator();
+  Assert.ok(true, "unregisterActivator resolved");
+});

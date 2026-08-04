@@ -23,4 +23,22 @@ interface nsIWindowsPushService : nsISupports
    * as a lazy capability check rather than something to poll.
    */
   readonly attribute boolean isSupported;
+
+  /**
+   * Registers this firefox.exe as the target Windows launches when a push
+   * arrives. Windows records the calling process's own path, so there is no
+   * per-profile registration and no argument to pass; a woken process gets
+   * only the payload on its command line.
+   *
+   * Resolves once registered, rejects with NS_ERROR_NOT_AVAILABLE if the
+   * feature is off or the Windows App Runtime is unavailable. Safe to call
+   * repeatedly; Windows treats it as idempotent.
+   */
+  [implicit_jscontext] Promise registerActivator();
+
+  /**
+   * Undoes registerActivator(), so Windows stops launching us for pushes.
+   * Rejects on the same conditions.
+   */
+  [implicit_jscontext] Promise unregisterActivator();
 };
