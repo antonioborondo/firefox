@@ -320,6 +320,9 @@ constinit static RefPtr<nsStartupLock> gStartupLock;
 
 int gRestartArgc;
 char** gRestartArgv;
+#if defined(XP_WIN)
+const char* gWnsActivationArg = nullptr;
+#endif
 
 // If gRestartedByOS is set, we were automatically restarted by the OS.
 bool gRestartedByOS = false;
@@ -4704,6 +4707,21 @@ int XREMain::XRE_mainInit(bool* aExitFlag,
   if (CheckArg("os-restarted", nullptr, CheckArgFlag::RemoveArg) == ARG_FOUND) {
     gRestartedByOS = true;
   }
+
+#if defined(XP_WIN)
+  // Take the WNS activation argument out of gArgv before the restart snapshot
+  // below, so that a later update, safe-mode or profile-reset restart does not
+  // replay a push wake-up that has already been handled. It also keeps the
+  // token away from nsCommandLine, whose Init splits arguments on their first
+  // '=' and would corrupt an escaped payload.
+  for (int arg = 1; arg < gArgc; ++arg) {
+    if (IsWnsActivationArg(gArgv[arg])) {
+      gWnsActivationArg = gArgv[arg];
+      RemoveArg(gArgc, gArgv + arg);
+      break;
+    }
+  }
+#endif
 
   gRestartArgc = gArgc;
   gRestartArgv =

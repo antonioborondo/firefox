@@ -56,6 +56,53 @@ inline void RemoveArg(int& argc, CharT** argv) {
   --argc;
 }
 
+// When a WNS push arrives and Firefox is not running, Windows starts us with
+//
+//   ----WindowsAppRuntimePushServer:-Payload:"<uri-escaped payload>"
+//
+// The shape is Microsoft's, not ours: the Windows App SDK builds it in
+// PushNotificationUtility.h and passes it to ShellExecuteEx.
+//
+// It deliberately does not go through CheckArg, IsFlag or nsICommandLine.
+// ReadAsOption strips at most two leading dashes, so "----X" reduces to "--X"
+// whose next character is '-', which isValidOptionCharacter rejects; the
+// argument would fall through to the unrecognised-flag path and be treated as a
+// URL to open. nsCommandLine is worse: Init splits each argument on its first
+// '=', which corrupts base64 payloads.
+#define MOZ_WNS_ACTIVATION_PREFIX "----WindowsAppRuntimePushServer:"
+
+// Whether aArg is the command line Windows uses to hand us a push
+inline bool IsWnsActivationArg(const char* aArg) {
+  return aArg && strncmp(aArg, MOZ_WNS_ACTIVATION_PREFIX,
+                         sizeof(MOZ_WNS_ACTIVATION_PREFIX) - 1) == 0;
+}
+
+// The still-escaped payload carried by a WNS activation argument, or nullptr if
+// aArg is not one or carries no payload. The result points into aArg
+inline const char* GetWnsActivationPayload(const char* aArg,
+                                           size_t* aLength = nullptr) {
+  if (!IsWnsActivationArg(aArg)) {
+    return nullptr;
+  }
+
+  static constexpr char kPayload[] = "-Payload:\"";
+  const char* start =
+      strstr(aArg + sizeof(MOZ_WNS_ACTIVATION_PREFIX) - 1, kPayload);
+  if (!start) {
+    return nullptr;
+  }
+  start += sizeof(kPayload) - 1;
+
+  const char* end = strrchr(start, '"');
+  if (!end || end < start) {
+    return nullptr;
+  }
+  if (aLength) {
+    *aLength = static_cast<size_t>(end - start);
+  }
+  return start;
+}
+
 namespace internal {
 
 #if 'a' == '\x61'

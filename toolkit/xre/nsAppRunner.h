@@ -51,6 +51,13 @@ extern char** gArgv;
 extern int gRestartArgc;
 extern char** gRestartArgv;
 extern bool gRestartedByOS;
+#if defined(XP_WIN)
+// The whole WNS activation argument, when Windows started this process because
+// a push arrived. Taken out of gArgv early so it cannot reach the restart
+// arguments or the URL handler; the code that acts on the payload lands with
+// the rest of the wake handling
+extern const char* gWnsActivationArg;
+#endif
 extern bool gLogConsoleErrors;
 extern nsString gAbsoluteArgv0Path;
 

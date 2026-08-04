@@ -9,6 +9,7 @@
 #include "gtest/gtest.h"
 
 #include "mozilla/CmdLineAndEnvUtils.h"
+#include "nsString.h"
 
 // Insulate these test-classes from the outside world.
 //
@@ -431,4 +432,62 @@ TEST(CmdLineAndEnvUtils, ensureSafeWithOptional)
     CommandLine const cl(data);
     TestCommandLine(result, cl, WithOptionalArgs);
   }
+}
+
+// The WNS activation command line is matched by raw comparison rather than
+// CheckArg, so its parsing has no other coverage.
+
+TEST(CmdLineAndEnvUtils, wnsActivationRecognisesTheRealCommandLine)
+{
+  using namespace mozilla;
+
+  // Exactly what the Windows App SDK passes to ShellExecuteEx
+  const char* arg =
+      R"(----WindowsAppRuntimePushServer:-Payload:"wake-up-firefox")";
+  EXPECT_TRUE(IsWnsActivationArg(arg));
+
+  size_t length = 0;
+  const char* payload = GetWnsActivationPayload(arg, &length);
+  ASSERT_NE(payload, nullptr);
+  EXPECT_EQ(nsDependentCSubstring(payload, length), "wake-up-firefox"_ns);
+}
+
+TEST(CmdLineAndEnvUtils, wnsActivationRejectsOtherArguments)
+{
+  using namespace mozilla;
+
+  EXPECT_FALSE(IsWnsActivationArg(nullptr));
+  EXPECT_FALSE(IsWnsActivationArg(""));
+  EXPECT_FALSE(IsWnsActivationArg("https://example.com/"));
+  EXPECT_FALSE(IsWnsActivationArg("-silentmode"));
+  // Two dashes is what CheckArg would reduce ours to; it must not match
+  EXPECT_FALSE(IsWnsActivationArg("--WindowsAppRuntimePushServer:"));
+}
+
+TEST(CmdLineAndEnvUtils, wnsActivationPayloadEdgeCases)
+{
+  using namespace mozilla;
+
+  size_t length = 12345;
+
+  // Recognised, but carrying nothing
+  EXPECT_EQ(
+      GetWnsActivationPayload("----WindowsAppRuntimePushServer:", &length),
+      nullptr);
+  // Unterminated quote
+  EXPECT_EQ(GetWnsActivationPayload(
+                R"(----WindowsAppRuntimePushServer:-Payload:"abc)", &length),
+            nullptr);
+  // Empty payload is still a payload
+  const char* empty = R"(----WindowsAppRuntimePushServer:-Payload:"")";
+  ASSERT_NE(GetWnsActivationPayload(empty, &length), nullptr);
+  EXPECT_EQ(length, 0u);
+
+  // Real payloads are uri-escaped and can contain '=' padding, which is why
+  // this must never go through nsCommandLine
+  const char* base64ish =
+      R"(----WindowsAppRuntimePushServer:-Payload:"YWJjZA==")";
+  const char* payload = GetWnsActivationPayload(base64ish, &length);
+  ASSERT_NE(payload, nullptr);
+  EXPECT_EQ(nsDependentCSubstring(payload, length), "YWJjZA=="_ns);
 }

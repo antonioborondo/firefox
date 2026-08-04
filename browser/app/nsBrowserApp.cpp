@@ -499,6 +499,19 @@ int main(int argc, char* argv[], char* envp[]) {
 #endif
 
 #if defined(XP_WIN)
+  // Windows started us because a push arrived while we were not running. Come
+  // up without a browser window, the same way -silentmode does: there may be
+  // nothing to show the user, and if there is, it is a notification rather than
+  // a window. Deliberately not MOZ_HEADLESS, which would disable the remote
+  // client and send a second instance into the "Firefox is already running"
+  // dialog instead of handing off over WM_COPYDATA.
+  if (argc > 1 && IsWnsActivationArg(argv[1])) {
+    ::putenv(const_cast<char*>("MOZ_APP_SILENT_START=1"));
+    ::putenv(const_cast<char*>("MOZ_APP_ALLOW_WINDOWLESS=1"));
+  }
+#endif
+
+#if defined(XP_WIN)
 
   // Ideally, we would be able to set our DPI awareness in firefox.exe.manifest
   // Unfortunately, that would cause Win32k calls when user32.dll gets loaded,
