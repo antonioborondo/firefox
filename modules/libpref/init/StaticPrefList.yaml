@@ -21136,6 +21136,16 @@
   type: bool
   value: true
   mirror: always
+
+# Whether to join the Windows App Runtime framework package to our package
+# graph. This is separate from widget.windows.windowsappsdk.enabled, which
+# governs the loose App SDK DLLs we ship beside firefox.exe and load by path.
+# Joining the package graph is what App SDK components that refuse to run in a
+# "self contained" process require, WNS push notifications among them.
+- name: widget.windows.appRuntime.packageGraph.enabled
+  type: RelaxedAtomicBool
+  value: false
+  mirror: always
 #endif
 
 # Whether to disable SwipeTracker (e.g. swipe-to-nav).

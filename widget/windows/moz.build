@@ -59,6 +59,7 @@ EXPORTS.mozilla.widget += [
     "nsWindowLoggedMessages.h",
     "WinCompositorWidget.h",
     "WinCompositorWindowThread.h",
+    "WindowsAppRuntime.h",
     "WindowsSMTCProvider.h",
     "WinEventObserver.h",
     "WinMessages.h",
@@ -137,6 +138,7 @@ SOURCES += [
     "nsWidgetFactory.cpp",
     "OSKInputPaneManager.cpp",
     "WinCompositorWidget.cpp",
+    "WindowsAppRuntime.cpp",
     "WindowsSMTCProvider.cpp",
     "WindowsUIUtils.cpp",
 ]

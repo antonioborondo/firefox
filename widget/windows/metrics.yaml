@@ -11,6 +11,34 @@ $tags:
   - 'Core :: Widget: Win32'
 
 widget:
+  app_runtime_package_graph:
+    type: labeled_counter
+    description: >
+      Outcome of trying to join the Windows App Runtime framework package to
+      Firefox's package graph, which App SDK components that refuse to run in a
+      "self contained" process require. The not_supported label counts the case
+      where the join succeeded but the App SDK still reports that WNS push
+      notifications are unusable.
+
+      Windows only.
+    labels:
+      - ok
+      - disabled
+      - api_unavailable
+      - create_dependency_failed
+      - add_dependency_failed
+      - runtime_load_failed
+      - not_supported
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_reviews:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_sensitivity:
+      - technical
+    notification_emails:
+      - aborondo@mozilla.com
+    expires: never
+
   ime_name_on_windows:
     type: labeled_boolean
     description: >

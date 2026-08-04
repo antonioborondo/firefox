@@ -8,6 +8,7 @@ UNIFIED_SOURCES += [
     "TestNativePointerLock.cpp",
     "TestWinDND.cpp",
     "TestWindowGfx.cpp",
+    "TestWindowsAppRuntime.cpp",
     "TestWinUtils.cpp",
 ]
 
