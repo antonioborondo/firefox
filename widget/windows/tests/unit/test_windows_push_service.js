@@ -84,3 +84,32 @@ add_task(async function test_activator_round_trip() {
   await service.unregisterActivator();
   Assert.ok(true, "unregisterActivator resolved");
 });
+
+add_task(async function test_create_channel_rejects_bad_object_id() {
+  Services.prefs.setBoolPref(PREF, true);
+  registerCleanupFunction(() => Services.prefs.clearUserPref(PREF));
+
+  await Assert.rejects(
+    getService().createChannel("not-a-guid"),
+    /NS_ERROR_ILLEGAL_VALUE/,
+    "a malformed Object ID is rejected before any WNS traffic"
+  );
+});
+
+add_task(async function test_create_channel_rejects_when_disabled() {
+  Services.prefs.setBoolPref(PREF, false);
+  registerCleanupFunction(() => Services.prefs.clearUserPref(PREF));
+
+  await Assert.rejects(
+    getService().createChannel("{00000000-0000-0000-0000-000000000000}"),
+    /NS_ERROR_NOT_AVAILABLE/,
+    "createChannel rejects with the feature off"
+  );
+});
+
+// There is deliberately no test here that obtains a real channel. Doing so
+// requires network access, and WNS turns out to issue a channel for any
+// well-formed Object ID -- an id that is not ours is only rejected later, when
+// the server tries to send to the channel and gets a 403. So such a test would
+// make real WNS traffic while proving very little. End-to-end coverage,
+// including the send, lives in artifacts/pushprobe.

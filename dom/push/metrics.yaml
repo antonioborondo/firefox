@@ -11,6 +11,43 @@ $tags:
   - 'Core :: DOM: Push Subscriptions'
 
 web_push:
+  windows_channel_result:
+    type: labeled_counter
+    description: >
+      Outcome of asking the Windows Notification Service for a push channel.
+
+      Windows only.
+    labels:
+      - ok
+      - failed
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_reviews:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_sensitivity:
+      - technical
+    notification_emails:
+      - aborondo@mozilla.com
+    expires: never
+
+  windows_channel_latency:
+    type: timing_distribution
+    time_unit: millisecond
+    description: >
+      How long the Windows Notification Service took to issue a push channel.
+      Only recorded for successful requests.
+
+      Windows only.
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_reviews:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1803416
+    data_sensitivity:
+      - technical
+    notification_emails:
+      - aborondo@mozilla.com
+    expires: never
+
   windows_activator_result:
     type: labeled_counter
     description: >

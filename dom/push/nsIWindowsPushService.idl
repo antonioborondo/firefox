@@ -41,4 +41,24 @@ interface nsIWindowsPushService : nsISupports
    * Rejects on the same conditions.
    */
   [implicit_jscontext] Promise unregisterActivator();
+
+  /**
+   * Asks WNS for a channel and resolves with its URI as a string.
+   *
+   * aRemoteObjectId is the Object ID of Mozilla's Entra service principal, in
+   * registry format including braces. Note this is NOT the app registration's
+   * object id, which Azure also calls "Object ID".
+   *
+   * Getting that wrong is not detectable here: WNS issues a channel for any
+   * well-formed id and only rejects the mismatch later, when the push server
+   * tries to send and receives a bare 403 with no error body. Verify a change
+   * to this value by actually sending, not by seeing a channel come back.
+   *
+   * There is one channel per installation, not one per subscription, and it
+   * expires after about 30 days, so callers should request a fresh one rather
+   * than persisting it. Rejects with NS_ERROR_NOT_AVAILABLE if the feature is
+   * off or the Windows App Runtime is unavailable, and with
+   * NS_ERROR_FAILURE if WNS declines to issue a channel.
+   */
+  [implicit_jscontext] Promise createChannel(in AString aRemoteObjectId);
 };

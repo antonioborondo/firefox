@@ -37,6 +37,10 @@ class WindowsPushService final : public nsIWindowsPushService {
                                  HRESULT (*aWork)(IPushNotificationManager*),
                                  dom::Promise** aPromise);
 
+  // Runs on mIOThread. Enters the MTA in short hops rather than holding it for
+  // the whole request, which can take seconds
+  static HRESULT RequestChannel(const GUID& aRemoteId, nsAString& aUri);
+
   RefPtr<LazyIdleThread> mIOThread;
 };
 

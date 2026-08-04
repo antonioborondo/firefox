@@ -9,7 +9,10 @@
 // clang-format off
 #include <windows.h>
 #include <inspectable.h>
+#include <winstring.h>
 // clang-format on
+
+#include <stdint.h>
 
 // Hand-declared ABI for Microsoft.Windows.PushNotifications.
 //
@@ -43,6 +46,78 @@ IPushNotificationManager : public IInspectable {
   virtual HRESULT STDMETHODCALLTYPE UnregisterAll() = 0;
   virtual HRESULT STDMETHODCALLTYPE CreateChannelAsync(
       GUID aRemoteId, IInspectable * *aOperation) = 0;
+};
+
+enum class AsyncStatus : int32_t {
+  Started = 0,
+  Completed = 1,
+  Canceled = 2,
+  Error = 3,
+};
+
+// Windows.Foundation.IAsyncInfo. Declared here rather than pulled from
+// windows.foundation.h so that everything this file needs stays in one place
+MIDL_INTERFACE("00000036-0000-0000-C000-000000000046")
+IAsyncInfo : public IInspectable {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE get_Id(uint32_t* aId) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Status(AsyncStatus * aStatus) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_ErrorCode(HRESULT * aError) = 0;
+  virtual HRESULT STDMETHODCALLTYPE Cancel() = 0;
+  virtual HRESULT STDMETHODCALLTYPE Close() = 0;
+};
+
+// IAsyncOperationWithProgress<PushNotificationCreateChannelResult,
+//                             PushNotificationCreateChannelStatus>
+//
+// The IID of a parameterised interface is derived from a hash of its type
+// arguments, so it cannot be read off the metadata the way the others can. This
+// value was observed at runtime via IInspectable::GetIids on the object
+// CreateChannelAsync actually returns. That makes it the most fragile constant
+// in this file: if the App SDK ever changes either type argument it will
+// change, and QueryInterface will simply start failing. GetChannelUri guards
+// against a subtler failure by checking the result's runtime class name before
+// trusting the vtable.
+MIDL_INTERFACE("F9B84A9D-7D59-5445-9CF1-33A6C4518241")
+IChannelOperation : public IInspectable {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE put_Progress(void* aHandler) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Progress(void** aHandler) = 0;
+  virtual HRESULT STDMETHODCALLTYPE put_Completed(void* aHandler) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Completed(void** aHandler) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetResults(IInspectable * *aResult) = 0;
+};
+
+inline constexpr const wchar_t* kPushCreateChannelResultClass{
+    L"Microsoft.Windows.PushNotifications.PushNotificationCreateChannelResult"};
+
+// PushNotificationChannelStatus
+enum class ChannelStatus : int32_t {
+  InProgress = 0,
+  InProgressRetry = 1,
+  CompletedSuccess = 2,
+  CompletedFailure = 3,
+};
+
+MIDL_INTERFACE("4DF3717F-5D33-56E9-B381-1B350C95722E")
+IPushNotificationCreateChannelResult : public IInspectable {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE get_Channel(IInspectable * *aChannel) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_ExtendedError(HRESULT * aError) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Status(ChannelStatus * aStatus) = 0;
+};
+
+MIDL_INTERFACE("DA28BBCB-7695-5D38-AF82-F30B72FEF1F6")
+IPushNotificationChannel : public IInspectable {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE get_Uri(IInspectable * *aUri) = 0;
+};
+
+// Windows.Foundation.IUriRuntimeClass
+MIDL_INTERFACE("9E365E57-48B2-4160-956F-C7385120BBFC")
+IUriRuntimeClass : public IInspectable {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE get_AbsoluteUri(HSTRING * aValue) = 0;
 };
 
 }  // namespace mozilla::widget
