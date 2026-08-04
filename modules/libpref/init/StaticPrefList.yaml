@@ -4332,6 +4332,15 @@
   value: true
   mirror: always
 
+# Whether to use the Windows Notification Service to wake Firefox for push
+# messages that arrive while it is not running. Windows only; inert elsewhere.
+# Web Push itself stays on the autopush WebSocket, WNS only carries the wake
+# signal.
+- name: dom.push.windows.wns.enabled
+  type: RelaxedAtomicBool
+  value: false
+  mirror: always
+
 # Indicate the deprecated aesgcm support in PushManager.supportedContentEncodings.
 #
 # This does not affect actual aesgcm support, any new and existing subscriptions
@@ -21142,9 +21151,13 @@
 # governs the loose App SDK DLLs we ship beside firefox.exe and load by path.
 # Joining the package graph is what App SDK components that refuse to run in a
 # "self contained" process require, WNS push notifications among them.
+#
+# This is a kill switch for the mechanism, not a feature flag: nothing joins
+# the package graph unless some feature asks it to, and each such feature has
+# its own pref. Turn this off only to rule the App Runtime out entirely.
 - name: widget.windows.appRuntime.packageGraph.enabled
   type: RelaxedAtomicBool
-  value: false
+  value: true
   mirror: always
 #endif
 

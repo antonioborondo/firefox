@@ -7,3 +7,5 @@ run-if = [
 support-files=["test_keep_file_open.worker.js"]
 
 ["test_windows_alert_service.js"]
+
+["test_windows_push_service.js"]

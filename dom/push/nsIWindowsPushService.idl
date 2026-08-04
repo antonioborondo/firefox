@@ -1,0 +1,26 @@
+/* -*- Mode: IDL; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "nsISupports.idl"
+
+/**
+ * Windows-only access to the Windows Notification Service, which can deliver
+ * push messages while Firefox is not running. Web Push itself stays on the
+ * autopush WebSocket; WNS is only ever used to wake us.
+ */
+[scriptable, uuid(7991b9c0-3607-477f-8fc2-4a7fabdd6e46)]
+interface nsIWindowsPushService : nsISupports
+{
+  /**
+   * Whether this installation can use WNS push at all.
+   *
+   * False when disabled by dom.push.windows.wns.enabled, when the Windows App
+   * Runtime framework package is not installed, or when the Windows App SDK
+   * itself reports push as unusable. Evaluating this joins the App Runtime
+   * package graph, so it is not free the first time; callers should treat it
+   * as a lazy capability check rather than something to poll.
+   */
+  readonly attribute boolean isSupported;
+};

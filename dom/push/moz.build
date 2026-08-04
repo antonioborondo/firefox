@@ -36,6 +36,11 @@ XPIDL_SOURCES += [
     "nsIPushService.idl",
 ]
 
+if CONFIG["MOZ_WIDGET_TOOLKIT"] == "windows":
+    XPIDL_SOURCES += [
+        "nsIWindowsPushService.idl",
+    ]
+
 XPIDL_MODULE = "dom_push"
 
 MOCHITEST_MANIFESTS += [
