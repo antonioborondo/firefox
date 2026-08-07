@@ -7,6 +7,9 @@
 #include "mozilla/ipc/GeckoChildProcessHost.h"
 
 #include "mozilla/AppShutdown.h"
+#ifdef XP_WIN
+#  include "mozilla/BackgroundNotificationsLauncher.h"
+#endif
 #include "mozilla/Assertions.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/BaseProfiler.h"
@@ -6314,6 +6317,13 @@ nsresult XREMain::XRE_mainRun() {
     rv = BackgroundTasks::RunBackgroundTask(cmdLine);
     NS_ENSURE_SUCCESS(rv, rv);
   }
+#endif
+
+#ifdef XP_WIN
+  // Put the background notifications helper in place before the main loop, so
+  // that it is already waiting for this profile whenever we go away, including
+  // if we crash. It does nothing unless its preference is set.
+  LaunchBackgroundNotificationsHelper();
 #endif
 
   // We're entering the main run loop now, so we don't need to keep holding onto

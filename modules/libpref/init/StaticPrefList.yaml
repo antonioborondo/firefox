@@ -4332,6 +4332,14 @@
   value: true
   mirror: always
 
+# Keep a small background process alive while Firefox is closed, holding the
+# push connection so that an arriving message can start Firefox to show its
+# notification. Windows only; does nothing elsewhere.
+- name: dom.push.backgroundNotifications.enabled
+  type: bool
+  value: false
+  mirror: once
+
 # Indicate the deprecated aesgcm support in PushManager.supportedContentEncodings.
 #
 # This does not affect actual aesgcm support, any new and existing subscriptions

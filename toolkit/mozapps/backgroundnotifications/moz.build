@@ -7,3 +7,14 @@ with Files("**"):
 
 # The background process itself, built as a separate executable
 DIRS += ["helper"]
+
+# The part that starts it, linked into libxul
+EXPORTS.mozilla += [
+    "BackgroundNotificationsLauncher.h",
+]
+
+SOURCES += [
+    "BackgroundNotificationsLauncher.cpp",
+]
+
+FINAL_LIBRARY = "xul"
