@@ -1,0 +1,35 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+with Files("**"):
+    BUG_COMPONENT = ("Core", "DOM: Push Subscriptions")
+
+Program("background_notifications")
+
+SOURCES += [
+    "BackgroundNotifications.cpp",
+    "ProfileInfo.cpp",
+    "PushConnection.cpp",
+]
+
+DEFINES["UNICODE"] = 1
+DEFINES["MOZ_APP_NAME"] = 'L"{}"'.format(CONFIG["MOZ_APP_NAME"])
+
+OS_LIBS += [
+    "winhttp",
+]
+
+if CONFIG["CC_TYPE"] in ("gcc", "clang"):
+    # Use wmain as the entry point on mingw
+    LDFLAGS += [
+        "-municode",
+    ]
+
+# TODO: a background process must not own a console. This stays a console
+# program only while the option is being prototyped, so that its output can be
+# read; before it ships this needs WINCONSOLE = False and the Windows event
+# log, the way toolkit/mozapps/defaultagent reports itself.
+
+# No XPCOM here, so there is no mozalloc to link against
+DisableStlWrapping()
