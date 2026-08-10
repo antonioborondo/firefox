@@ -25,6 +25,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cwctype>
 #include <string>
 
 #include "ProfileInfo.h"
@@ -58,6 +59,48 @@ void Log(const char* aFormat, ...) {
   fflush(stdout);
   ::OutputDebugStringA(message);
   ::OutputDebugStringA("\n");
+}
+
+// Every helper belonging to one installation waits on this, so that the
+// installer, the uninstaller and the updater have a way to clear the field
+// before they replace or delete files. The name is derived from the directory
+// this executable lives in, so callers only have to run
+//
+//   "<install dir>\background_notifications.exe" --quit
+//
+// and never have to know the naming scheme.
+//
+// Local\ scopes this to one logon session, which matches what the installer
+// already accepts elsewhere: a copy running as another logged-in user is left
+// for the reboot to clean up
+std::wstring QuitEventName() {
+  wchar_t modulePath[MAX_PATH]{};
+  if (!::GetModuleFileNameW(nullptr, modulePath, MAX_PATH)) {
+    return {};
+  }
+
+  std::wstring dir{modulePath};
+  size_t slash{dir.find_last_of(L'\\')};
+  if (slash == std::wstring::npos) {
+    return {};
+  }
+  dir.resize(slash);
+
+  std::wstring name{L"Local\\BackgroundNotificationsQuit-"};
+  for (wchar_t c : dir) {
+    name.push_back(c == L'\\' ? L'_' : (wchar_t)towlower(c));
+  }
+  return name;
+}
+
+// Ends every helper for this installation. Terminating abruptly is safe here
+// by design: this process never acknowledges a message and never writes to the
+// profile, so there is no state to corrupt and nothing for the user to lose.
+// The push server simply sees a dropped connection and keeps the message
+DWORD WINAPI QuitWatchThread(LPVOID aParam) {
+  HANDLE quitEvent{static_cast<HANDLE>(aParam)};
+  ::WaitForSingleObject(quitEvent, INFINITE);
+  ::ExitProcess(0);
 }
 
 // One helper per profile. Firefox starts one on every launch, so all but the
@@ -198,10 +241,14 @@ SessionResult RunSession(const std::wstring& aProfileDir,
     }
   }
 
+  // Join before closing, not after. The keepalive thread can be inside
+  // WinHttpWebSocketSend, which both forbids overlapping a close and would
+  // leave the thread holding a dangling pointer to locals of this frame once
+  // we returned. The wait is bounded by WinHTTP's send timeout
   ::SetEvent(stopEvent);
-  connection.Close();
-  ::WaitForSingleObject(keepAlive, 5000);
+  ::WaitForSingleObject(keepAlive, INFINITE);
   ::CloseHandle(keepAlive);
+  connection.Close();
   ::CloseHandle(stopEvent);
   return result;
 }
@@ -210,14 +257,38 @@ SessionResult RunSession(const std::wstring& aProfileDir,
 
 int wmain(int argc, wchar_t** argv) {
   std::wstring profileDir;
+  bool quit{false};
   for (int i = 1; i < argc; i++) {
     if (wcscmp(argv[i], L"--profile") == 0 && i + 1 < argc) {
       profileDir = argv[++i];
+    } else if (wcscmp(argv[i], L"--quit") == 0) {
+      quit = true;
     }
   }
 
+  std::wstring quitEventName{QuitEventName()};
+  if (quitEventName.empty()) {
+    Log("Could not work out where this executable lives");
+    return 1;
+  }
+
+  // --quit ends every helper for this installation, whichever profile each one
+  // is looking after. The installer and uninstaller use this before they
+  // replace or delete files
+  if (quit) {
+    HANDLE quitEvent{
+        ::OpenEventW(EVENT_MODIFY_STATE, FALSE, quitEventName.c_str())};
+    if (!quitEvent) {
+      // Nothing was running, which is the common case and not a failure
+      return 0;
+    }
+    ::SetEvent(quitEvent);
+    ::CloseHandle(quitEvent);
+    return 0;
+  }
+
   if (profileDir.empty()) {
-    Log("Usage: background_notifications --profile <path>");
+    Log("Usage: background_notifications --profile <path> | --quit");
     return 1;
   }
 
@@ -225,6 +296,14 @@ int wmain(int argc, wchar_t** argv) {
   if (!instance) {
     Log("Another helper is already looking after this profile");
     return 0;
+  }
+
+  // Manual reset, so that one --quit ends every helper for this installation
+  // rather than only whichever happens to wake first
+  HANDLE quitEvent{::CreateEventW(nullptr, TRUE, FALSE, quitEventName.c_str())};
+  if (quitEvent) {
+    ::CloseHandle(
+        ::CreateThread(nullptr, 0, QuitWatchThread, quitEvent, 0, nullptr));
   }
 
   std::wstring firefoxBinary{FindFirefoxBinary(profileDir)};
