@@ -293,6 +293,28 @@ option(
 
 set_config("MOZ_NOTIFICATION_SERVER", True, when="--enable-notification-server")
 
+
+# Enable or disable the background notifications helper, a small process that
+# holds the push connection open while the application is closed and starts it
+# when a message arrives.
+# ==============================================================================
+@depends(target, build_project)
+def background_notifications_default(target, build_project):
+    return target.os == "WINNT" and build_project == "browser"
+
+
+option(
+    "--disable-background-notifications",
+    when=background_notifications_default,
+    help="Disable building the background notifications helper",
+)
+
+set_config(
+    "MOZ_BACKGROUND_NOTIFICATIONS",
+    True,
+    when="--enable-background-notifications",
+)
+
 # Supported patch formats for the updater
 # =======================================
 

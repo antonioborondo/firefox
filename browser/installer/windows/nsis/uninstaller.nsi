@@ -433,6 +433,13 @@ Section "Uninstall"
   ExecWait '"$INSTDIR\default-browser-agent.exe" uninstall $AppUserModelID'
   ${RemoveDefaultBrowserAgentShortcut}
 
+  ; The background notifications helper runs while the application is closed,
+  ; which is exactly when we are, so it has to be told to stop before its file
+  ; can be deleted. One call ends every helper this installation started.
+  ${If} ${FileExists} "$INSTDIR\background_notifications.exe"
+    ExecWait '"$INSTDIR\background_notifications.exe" --quit'
+  ${EndIf}
+
   ; Delete the app exe to prevent launching the app while we are uninstalling.
   ClearErrors
   ${DeleteFile} "$INSTDIR\${FileMainEXE}"

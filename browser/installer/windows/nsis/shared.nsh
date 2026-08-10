@@ -1407,6 +1407,7 @@ FunctionEnd
   Push "nssdbm3.dll"
   Push "mozsqlite3.dll"
   Push "xpcom.dll"
+  Push "background_notifications.exe"
   Push "crashhelper.exe"
   Push "crashreporter.exe"
   Push "default-browser-agent.exe"

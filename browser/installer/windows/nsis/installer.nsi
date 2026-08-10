@@ -949,6 +949,14 @@ Function CheckExistingInstall
       Sleep 5000
     ${EndIf}
 
+    ; The background notifications helper runs while the application is closed,
+    ; so asking the user to close the browser would not clear it. Tell it to
+    ; stop before checking, or it holds its own file open and the install fails
+    ; for a reason nobody can act on.
+    ${If} ${FileExists} "$INSTDIR\background_notifications.exe"
+      ExecWait '"$INSTDIR\background_notifications.exe" --quit'
+    ${EndIf}
+
     ${PushFilesToCheck}
 
     ; Store the return value in $TmpVal so it is less likely to be accidentally

@@ -104,12 +104,11 @@ void LaunchBackgroundNotificationsHelper() {
   startupInfo.cb = sizeof(startupInfo);
   PROCESS_INFORMATION processInfo{};
 
-  if (::CreateProcessW(char16ptr_t(helperPath.get()),
-                       char16ptr_t(commandLine.BeginWriting()), nullptr,
-                       nullptr, FALSE,
-                       DETACHED_PROCESS | CREATE_NO_WINDOW |
-                           NORMAL_PRIORITY_CLASS,
-                       nullptr, nullptr, &startupInfo, &processInfo)) {
+  if (::CreateProcessW(
+          char16ptr_t(helperPath.get()),
+          char16ptr_t(commandLine.BeginWriting()), nullptr, nullptr, FALSE,
+          DETACHED_PROCESS | CREATE_NO_WINDOW | NORMAL_PRIORITY_CLASS, nullptr,
+          nullptr, &startupInfo, &processInfo)) {
     ::CloseHandle(processInfo.hThread);
     ::CloseHandle(processInfo.hProcess);
   }
