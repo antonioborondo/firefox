@@ -152,17 +152,21 @@ void WaitForProfileRelease(const std::wstring& aProfileDir) {
   }
 }
 
-// Starts Firefox without a browser window. -silentmode is a supported flag
-// that sets MOZ_APP_SILENT_START and MOZ_APP_ALLOW_WINDOWLESS, and it has to
-// come first because nsBrowserApp only looks at argv[1].
+// Starts a windowless Firefox on the user's own profile to collect waiting
+// push messages. It exits once they are handled.
 //
-// Deliberately not headless: MOZ_HEADLESS disables the remote client, so a
-// second instance would miss the WM_COPYDATA handoff and put up the modal
-// "Firefox is already running" dialog instead
+// Not -silentmode: MOZ_APP_ALLOW_WINDOWLESS holds a survival area for the life
+// of the process, so it would never exit. Not --backgroundtask: those default
+// permissions.memory_only to true, so PushService finds no permission and
+// discards every message
 bool StartFirefox(const std::wstring& aBinary,
                   const std::wstring& aProfileDir) {
-  std::wstring commandLine{L"\"" + aBinary + L"\" -silentmode --profile \"" +
-                           aProfileDir + L"\""};
+  std::wstring commandLine{L"\"" + aBinary + L"\" --profile \"" + aProfileDir +
+                           L"\" --fetch-notifications"};
+
+  // The Firefox that started us keeps this set if it was itself launched with
+  // -silentmode, and we pass our own environment on
+  ::SetEnvironmentVariableW(L"MOZ_APP_ALLOW_WINDOWLESS", nullptr);
 
   STARTUPINFOW startupInfo{};
   startupInfo.cb = sizeof(startupInfo);
