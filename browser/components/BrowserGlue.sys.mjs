@@ -620,6 +620,8 @@ BrowserGlue.prototype = {
       if (
         AppConstants.platform == "macosx" ||
         Services.startup.wasSilentlyStarted ||
+        // --fetch-notifications opens no window, so a blank one never closes
+        cmdLine.findFlag("fetch-notifications", false) != -1 ||
         !Services.prefs.getBoolPref("browser.startup.blankWindow", false)
       ) {
         return false;

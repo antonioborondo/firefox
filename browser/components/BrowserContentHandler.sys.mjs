@@ -53,6 +53,7 @@ function canOpenAsSmartWindow(forcePrivate = false) {
 }
 
 XPCOMUtils.defineLazyServiceGetters(lazy, {
+  PushService: ["@mozilla.org/push/Service;1", Ci.nsIPushService],
   UpdateManager: ["@mozilla.org/updates/update-manager;1", Ci.nsIUpdateManager],
   WinTaskbar: ["@mozilla.org/windows-taskbar;1", Ci.nsIWinTaskbar],
   WindowsUIUtils: ["@mozilla.org/windows-ui-utils;1", Ci.nsIWindowsUIUtils],
@@ -71,6 +72,10 @@ ChromeUtils.defineLazyGetter(lazy, "gWindowsAlertsService", () => {
     ?.getService(Ci.nsIAlertsService)
     ?.QueryInterface(Ci.nsIWindowsAlertsService);
 });
+
+ChromeUtils.defineLazyGetter(lazy, "Timer", () =>
+  ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs")
+);
 
 // One-time startup homepage override configurations
 const ONCE_DOMAINS = new Set(["mozilla.org", "firefox.com"]);
@@ -1576,6 +1581,102 @@ nsDefaultCommandLineHandler.prototype = {
     }
   },
 
+  /**
+   * Handle the --fetch-notifications argument, which opens Firefox without a
+   * window, delivers any pending notifications, and then exits.
+   *
+   * @param {nsICommandLine} cmdLine The command line to handle.
+   * @returns {boolean} true on Windows if the argument was passed.
+   */
+  handleFetchNotifications(cmdLine) {
+    if (AppConstants.platform !== "win") {
+      return false;
+    }
+
+    if (!cmdLine.handleFlag("fetch-notifications", false)) {
+      return false;
+    }
+
+    if (cmdLine.state == Ci.nsICommandLine.STATE_INITIAL_LAUNCH) {
+      Services.startup.enterLastWindowClosingSurvivalArea();
+    }
+
+    this.fetchNotificationsImpl()
+      .catch(e => {
+        console.error("Error fetching pending notifications:", e);
+      })
+      .finally(() => {
+        if (cmdLine.state == Ci.nsICommandLine.STATE_INITIAL_LAUNCH) {
+          Services.startup.exitLastWindowClosingSurvivalArea();
+        }
+      });
+
+    return true;
+  },
+
+  /**
+   * Fetch the notifications from autopush.
+   *
+   * @returns {Promise<void>} Resolves when fetching stops.
+   */
+  async fetchNotificationsImpl() {
+    try {
+      lazy.PushService.wrappedJSObject.ensureReady();
+    } catch (ex) {
+      if (ex.result != Cr.NS_ERROR_NOT_AVAILABLE) {
+        throw ex;
+      }
+      return;
+    }
+
+    await new Promise(resolve => {
+      let fetching = true;
+      let pushTopicObserver = null;
+      const pushTopic = lazy.PushService.pushTopic;
+      let perNotificationTimer = null;
+      let totalTimer = null;
+
+      const stopFetching = () => {
+        if (!fetching) {
+          return;
+        }
+        fetching = false;
+        Services.obs.removeObserver(pushTopicObserver, pushTopic);
+        lazy.Timer.clearTimeout(perNotificationTimer);
+        lazy.Timer.clearTimeout(totalTimer);
+        resolve();
+      };
+
+      const perNotificationTimeoutMs = Services.prefs.getIntPref(
+        "dom.push.fetchNotifications.perNotificationTimeoutMs",
+        5000
+      );
+
+      const startPerNotificationTimer = () => {
+        lazy.Timer.clearTimeout(perNotificationTimer);
+        perNotificationTimer = lazy.Timer.setTimeout(
+          stopFetching,
+          perNotificationTimeoutMs
+        );
+      };
+
+      const totalTimeoutMs = Services.prefs.getIntPref(
+        "dom.push.fetchNotifications.totalTimeoutMs",
+        60000
+      );
+
+      const startTotalTimer = () => {
+        totalTimer = lazy.Timer.setTimeout(stopFetching, totalTimeoutMs);
+      };
+
+      pushTopicObserver = () => startPerNotificationTimer();
+
+      Services.obs.addObserver(pushTopicObserver, pushTopic);
+      startPerNotificationTimer();
+      startTotalTimer();
+    });
+  },
+
   /* nsICommandLineHandler */
   handle: function dch_handle(cmdLine) {
     var urilist = [];
@@ -1591,6 +1692,10 @@ nsDefaultCommandLineHandler.prototype = {
 
     if (this.handleNotification(cmdLine)) {
       // This command is about notification and is handled already
+      return;
+    }
+
+    if (this.handleFetchNotifications(cmdLine)) {
       return;
     }
 
